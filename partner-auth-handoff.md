@@ -16,20 +16,42 @@ Context for implementing multi-partner support in microservice **mclaim** (Sprin
   - API paths and behavior differ slightly per partner.
 - Roles are **not** managed in Auth0. mclaim keeps its own table of client → permissions.
 
+## Project layout
+
+Both services use the same package layout. This repo uses neutral names:
+replace `com.example` with the real base package, `mclaim` with the real claim-service package
+and `mdb` with the real db-service package.
+
+| Package | Holds |
+|---|---|
+| `controller` | REST controllers |
+| `domain` | Models for the service's own API (request and response) |
+| `facade` | The layer between controller and service (assumed: controller → facade → service) |
+| `intf` | Feign clients (mclaim) |
+| `intf/domain` | Models for the Feign clients (mclaim) |
+| `service` | Business logic. Calls other microservices or gets data from mdb |
+| `repositories` | Interfaces that extend `JpaRepository` (mdb) |
+| `repositories/models` | JPA entities (mdb) |
+| `constant`, `error`, `properties`, `aop`, `utilities`, `configuration` | What the names say |
+| `security` | **New in mclaim**: the auth filter classes, since no existing package fits |
+
+Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
+
 ## Decisions
 
-1. **Authorization lives in mclaim.** A table maps client_id → partner_code, api_key, callback URLs and permissions.
+1. **Authorization lives in mclaim, the data lives in mdb.** Tables in mdb map client_id → partner_code, api_key,
+   callback URLs and permissions. mclaim reads them through mdb and enforces them.
 2. **Permissions are codes** (e.g. `claim:create`, `policy:read`), not URL patterns in the DB.
    Endpoints are guarded with `@PreAuthorize("hasAuthority('...')")`.
 3. **No `oauth2ResourceServer`.** A custom `OncePerRequestFilter` reads the client_id from the forwarded request,
-   loads the partner from a cached DB lookup, and sets a `PartnerAuthenticationToken` in the `SecurityContext`.
+   loads the partner from mdb (cached in mclaim), and sets a `PartnerAuthenticationToken` in the `SecurityContext`.
 4. **Client_id source** (pick based on what the sidecar forwards):
    - Preferred: a header such as `X-Client-Id` set by the sidecar.
    - Fallback: decode the forwarded `Authorization: Bearer` JWT **without verification** and read the `azp` claim (Nimbus `JWTParser`).
 5. **One shared controller per API, separate service classes per partner** using the Strategy pattern
    (`PartnerClaimService` with `PaClaimService` / `PbClaimService`, chosen by `partnerCode` through a registry).
 6. **Callbacks** use a Feign client with a dynamic base URL (`URI` as the first method parameter).
-   The URL and api_key come from the DB. If PA and PB payloads differ a lot, the callback call moves into each partner's service.
+   The URL and api_key come from mdb. If PA and PB payloads differ a lot, the callback call moves into each partner's service.
 
 ## Security preconditions (must hold, since mclaim trusts forwarded identity)
 
@@ -86,7 +108,7 @@ public class PartnerAuthenticationToken extends AbstractAuthenticationToken {
 @RequiredArgsConstructor
 public class PartnerAuthFilter extends OncePerRequestFilter {
     private static final String CLIENT_ID_HEADER = "X-Client-Id";
-    private final PartnerClientCache cache;
+    private final PartnerClientCacheService cache;
 
     @Override
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res,
@@ -184,14 +206,23 @@ public interface PartnerCallbackClient {
 
 - Unknown or inactive client → no authentication is set → **401** (from `anyRequest().authenticated()`).
 - Known client without the permission → **403** (from `@PreAuthorize`).
-- `PartnerClientCache`: JPA + Caffeine, TTL of about 5–10 minutes, plus a way to evict on demand.
+- `PartnerClientCacheService` (mclaim) calls mdb through the Feign client `MdbPartnerClient`
+  and caches the result in Caffeine for about 5–10 minutes, with a method to evict on demand.
+  A 404 from mdb means "no such partner" → no authentication → 401.
+- **Watch `GlobalControllerExceptionHandler`.** `@PreAuthorize` throws `AccessDeniedException` while the
+  controller method is being called, so a catch-all `@ExceptionHandler(Exception.class)` catches it and returns
+  its generic error instead of 403. Add a handler for `AccessDeniedException` that returns 403.
+- The 401 comes from the security filter chain, before any controller runs, so `GlobalControllerExceptionHandler`
+  never sees it. To return the same error body as other errors, register an `AuthenticationEntryPoint`
+  (`PartnerAuthEntryPoint`).
 
 ## Still to do
 
 - [ ] Confirm what the sidecar forwards: an `X-Client-Id` header or the original Bearer JWT.
 - [ ] Confirm the sidecar strips inbound identity headers.
-- [ ] Implement `PartnerClientCache` (JPA entities + Caffeine).
-  Since mdb owns the database, the entities go in mdb and mclaim calls mdb, caching the result with Caffeine. To confirm.
+- [ ] mdb: entity, repository, service and an internal endpoint that returns a partner by client_id.
+- [ ] mclaim: `PartnerClientCacheService` (Feign client to mdb + Caffeine).
+- [ ] Confirm what `facade` is for (assumed: controller → facade → service).
 - [ ] Decide where the api_key is decrypted: in mdb or in mclaim.
 - [ ] Choose api_key encryption (Jasypt vs AES-GCM with a key from Vault/KMS).
 - [ ] Tests: filter sets the right authorities, 401 for unknown/inactive, 403 for a missing permission, registry routes PA/PB correctly.
