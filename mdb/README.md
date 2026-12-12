@@ -4,46 +4,39 @@ Microservice that owns **all database access**. Other services (such as `mclaim`
 
 Design and package meanings: `../partner-auth-handoff.md`.
 
-## Where each class goes
+## Where each file goes
 
-`NEW` is a file to add. Folders without a mark are existing ones left as they are.
+- `NEW`: add the file.
+- `STAND-IN`: already exists in the real project. The copy here is only so this code compiles; do not copy it.
 
 ```
 mdb/
+├── pom.xml                                     STAND-IN
 ├── .database/
-│   └── partner_client.sql                     NEW   DDL for partner_client, partner_callback, partner_permission
-├── .kubernetes/
+│   └── partner_client.sql                      NEW   DDL for partner_client, partner_callback, partner_permission
 └── src/
-    ├── main/
-    │   ├── java/com/example/
-    │   │   ├── mdb/
-    │   │   │   ├── aop/
-    │   │   │   ├── configuration/
-    │   │   │   ├── controller/
-    │   │   │   │   └── PartnerClientController.java   NEW   returns a partner by client_id, for mclaim
-    │   │   │   ├── domain/
-    │   │   │   │   └── PartnerClientResBO.java        NEW   API response
-    │   │   │   ├── error/
-    │   │   │   ├── facade/
-    │   │   │   │   └── PartnerClientFacade.java       NEW
-    │   │   │   ├── repositories/
-    │   │   │   │   ├── PartnerClientRepository.java   NEW   extends JpaRepository<PartnerClient, String>
-    │   │   │   │   └── models/
-    │   │   │   │       └── PartnerClient.java         NEW   @Entity; callbacks and permissions
-    │   │   │   │                                            as @ElementCollection
-    │   │   │   ├── serializer/
-    │   │   │   ├── service/
-    │   │   │   │   └── PartnerClientService.java      NEW
-    │   │   │   └── util/
-    │   │   ├── claimreserve/
-    │   │   ├── configuration/
-    │   │   ├── serializer/
-    │   │   ├── GlobalControllerExceptionHandler.java
-    │   │   └── Microservice.java
-    │   └── resources/
-    │       └── config/
-    └── test/
+    ├── main/java/com/example/
+    │   ├── mdb/
+    │   │   ├── controller/
+    │   │   │   └── PartnerClientController.java   NEW   GET /api/v1/partner-clients/{clientId}
+    │   │   ├── domain/
+    │   │   │   └── PartnerClientResBO.java        NEW   API response
+    │   │   ├── facade/
+    │   │   │   └── PartnerClientFacade.java       NEW
+    │   │   ├── repositories/
+    │   │   │   ├── PartnerClientRepository.java   NEW   extends JpaRepository<PartnerClient, String>
+    │   │   │   └── models/
+    │   │   │       └── PartnerClient.java         NEW   @Entity; permissions and callbacks
+    │   │   │                                            as @ElementCollection
+    │   │   └── service/
+    │   │       └── PartnerClientService.java      NEW
+    │   └── Microservice.java                      STAND-IN
+    └── test/java/com/example/mdb/
+        ├── controller/PartnerClientControllerTest.java     200 and 404
+        └── repositories/PartnerClientRepositoryTest.java   entity matches the DDL
 ```
 
 One entity covers all three tables: `partner_permission` maps to a `Set<String>` and
 `partner_callback` maps to a `Map<String, String>` (business_type → callback_url), both with `@ElementCollection`.
+
+The endpoint returns the api_key still encrypted; mclaim decrypts it. Keep the endpoint reachable inside the cluster only.

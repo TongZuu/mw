@@ -45,9 +45,12 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
    Endpoints are guarded with `@PreAuthorize("hasAuthority('...')")`.
 3. **No `oauth2ResourceServer`.** A custom `OncePerRequestFilter` reads the client_id from the forwarded request,
    loads the partner from mdb (cached in mclaim), and sets a `PartnerAuthenticationToken` in the `SecurityContext`.
-4. **Client_id source** (pick based on what the sidecar forwards):
-   - Preferred: a header such as `X-Client-Id` set by the sidecar.
-   - Fallback: decode the forwarded `Authorization: Bearer` JWT **without verification** and read the `azp` claim (Nimbus `JWTParser`).
+4. **Client_id source** is a setting, `partner.client-id-source`, and only that one source is read:
+   - `HEADER` (default): the `X-Client-Id` header set by the sidecar.
+   - `BEARER_JWT`: decode the forwarded `Authorization: Bearer` JWT **without verification** and read the `azp` claim (Nimbus `JWTParser`).
+
+   There is no fallback from one to the other. With a fallback, if the sidecar forwards the JWT but does not
+   strip `X-Client-Id`, a caller could set that header and pass as another partner.
 5. **One shared controller per API, separate service classes per partner** using the Strategy pattern
    (`PartnerClaimService` with `PaClaimService` / `PbClaimService`, chosen by `partnerCode` through a registry).
 6. **Callbacks** use a Feign client with a dynamic base URL (`URI` as the first method parameter).
@@ -220,9 +223,10 @@ public interface PartnerCallbackClient {
 
 - [ ] Confirm what the sidecar forwards: an `X-Client-Id` header or the original Bearer JWT.
 - [ ] Confirm the sidecar strips inbound identity headers.
-- [ ] mdb: entity, repository, service and an internal endpoint that returns a partner by client_id.
-- [ ] mclaim: `PartnerClientCacheService` (Feign client to mdb + Caffeine).
+- [x] mdb: entity, repository, service and an internal endpoint that returns a partner by client_id.
+- [x] mclaim: `PartnerClientCacheService` (Feign client to mdb + Caffeine).
 - [ ] Confirm what `facade` is for (assumed: controller → facade → service).
-- [ ] Decide where the api_key is decrypted: in mdb or in mclaim.
-- [ ] Choose api_key encryption (Jasypt vs AES-GCM with a key from Vault/KMS).
-- [ ] Tests: filter sets the right authorities, 401 for unknown/inactive, 403 for a missing permission, registry routes PA/PB correctly.
+- [x] api_key is decrypted in mclaim (`ApiKeyCipher`, AES-256-GCM, key from `partner.api-key-secret`).
+      mdb only stores and returns the encrypted value. Swap the class if Jasypt or Vault is chosen instead.
+- [ ] Check that nothing calls mclaim directly (not through the sidecar) before setting `server.address: 127.0.0.1`.
+- [x] Tests: filter sets the right authorities, 401 for unknown/inactive, 403 for a missing permission, registry routes PA/PB correctly.

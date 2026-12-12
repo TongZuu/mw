@@ -8,60 +8,76 @@ mclaim does not connect to Auth0 and does not access the database directly: part
 
 Design and package meanings: `../partner-auth-handoff.md`.
 
-## Where each class goes
+## Where each file goes
 
-`NEW` is a file to add, `CHANGE` is an existing file to edit. Folders without a mark are existing ones left as they are.
+- `NEW`: add the file.
+- `CHANGE`: edit the existing file. The copy here shows the result, or only the part to add.
+- `STAND-IN`: already exists in the real project. The copy here is only so this code compiles; do not copy it.
 
 ```
 mclaim/
-├── .kubernetes/
-├── logs/
+├── pom.xml                                          STAND-IN  lists the dependencies to add
 └── src/
     ├── main/
     │   ├── java/com/example/
-    │   │   ├── common/
     │   │   ├── configuration/
-    │   │   │   └── SecurityConfig.java                  NEW   filter chain, @EnableMethodSecurity
+    │   │   │   ├── SecurityConfig.java              NEW       filter chain, @EnableMethodSecurity
+    │   │   │   └── FeignConfig.java                 STAND-IN  @EnableFeignClients
     │   │   ├── mclaim/
-    │   │   │   ├── aop/
     │   │   │   ├── constant/
-    │   │   │   │   ├── PartnerCode.java                 NEW   enum PA, PB
-    │   │   │   │   └── Permission.java                  NEW   permission codes, e.g. "claim:create"
+    │   │   │   │   ├── PartnerCode.java             NEW       enum PA, PB
+    │   │   │   │   ├── Permission.java              NEW       permission codes, e.g. "claim:create"
+    │   │   │   │   ├── BusinessType.java            NEW       callback flows, e.g. CLAIM_STATUS
+    │   │   │   │   └── ClientIdSource.java          NEW       HEADER or BEARER_JWT
     │   │   │   ├── controller/
-    │   │   │   │   └── ClaimController.java             CHANGE add @PreAuthorize, take the partner
-    │   │   │   ├── domain/                                     API models (existing)
+    │   │   │   │   └── ClaimController.java         CHANGE    @PreAuthorize + PartnerAuthenticationToken param
+    │   │   │   ├── domain/
+    │   │   │   │   ├── ClaimReqBO.java              STAND-IN  existing API models
+    │   │   │   │   └── ClaimResBO.java              STAND-IN
     │   │   │   ├── error/
-    │   │   │   │   └── PartnerNotSupportedException.java NEW  no service for a partner code
+    │   │   │   │   └── PartnerNotSupportedException.java NEW
     │   │   │   ├── facade/
-    │   │   │   │   └── ClaimFacade.java                 NEW   picks the partner's service
+    │   │   │   │   └── ClaimFacade.java             NEW       picks the partner's service
     │   │   │   ├── intf/
-    │   │   │   │   ├── MdbPartnerClient.java            NEW   Feign: get a partner from mdb
-    │   │   │   │   ├── PartnerCallbackClient.java       NEW   Feign: callback with a dynamic URL
+    │   │   │   │   ├── MdbPartnerClient.java        NEW       Feign: get a partner from mdb
+    │   │   │   │   ├── PartnerCallbackClient.java   NEW       Feign: callback with a dynamic URL
     │   │   │   │   └── domain/
-    │   │   │   │       ├── PartnerClientResBO.java      NEW   partner as mdb returns it
-    │   │   │   │       └── CallbackReqBO.java           NEW   callback payload
+    │   │   │   │       ├── PartnerClientResBO.java  NEW       partner as mdb returns it
+    │   │   │   │       └── CallbackReqBO.java       NEW       callback payload (example fields)
     │   │   │   ├── properties/
-    │   │   │   │   └── PartnerCacheProperties.java      NEW   cache TTL and size
-    │   │   │   ├── security/                            NEW package
-    │   │   │   │   ├── PartnerAuthFilter.java           NEW   reads client_id, sets the authentication
-    │   │   │   │   ├── PartnerAuthenticationToken.java  NEW
-    │   │   │   │   ├── PartnerAuthEntryPoint.java       NEW   401 body in the usual error format
-    │   │   │   │   └── PartnerContext.java              NEW   record: clientId, partnerCode, permissions
+    │   │   │   │   └── PartnerProperties.java       NEW       client-id source, api key secret, cache
+    │   │   │   ├── security/                        NEW package
+    │   │   │   │   ├── PartnerAuthFilter.java       NEW       reads client_id, sets the authentication
+    │   │   │   │   ├── PartnerAuthenticationToken.java NEW
+    │   │   │   │   ├── PartnerAuthEntryPoint.java   NEW       401 body
+    │   │   │   │   └── PartnerContext.java          NEW       record: clientId, partnerCode, permissions
     │   │   │   ├── service/
-    │   │   │   │   ├── PartnerClientCacheService.java   NEW   calls mdb, caches with Caffeine
-    │   │   │   │   ├── PartnerCallbackService.java      NEW   sends callbacks
+    │   │   │   │   ├── PartnerClientCacheService.java NEW     calls mdb, caches with Caffeine
+    │   │   │   │   ├── PartnerCallbackService.java  NEW       sends callbacks
     │   │   │   │   └── claim/
-    │   │   │   │       ├── PartnerClaimService.java     NEW   interface (strategy)
+    │   │   │   │       ├── PartnerClaimService.java NEW       interface (strategy)
     │   │   │   │       ├── PartnerClaimServiceRegistry.java NEW
-    │   │   │   │       ├── PaClaimService.java          NEW
-    │   │   │   │       └── PbClaimService.java          NEW
+    │   │   │   │       ├── PaClaimService.java      NEW
+    │   │   │   │       └── PbClaimService.java      NEW
     │   │   │   └── utilities/
-    │   │   ├── utilities/
-    │   │   ├── GlobalControllerExceptionHandler.java    CHANGE AccessDeniedException → 403
-    │   │   └── Microservice.java                        CHANGE @EnableFeignClients, if missing
+    │   │   │       └── ApiKeyCipher.java            NEW       AES-GCM for api_key_enc
+    │   │   ├── GlobalControllerExceptionHandler.java CHANGE   add the AccessDeniedException → 403 method
+    │   │   └── Microservice.java                    STAND-IN
     │   └── resources/
-    │       └── application.yml                          CHANGE server.address, mdb URL, cache
-    └── test/
+    │       └── application.yml                      CHANGE    merge in the new settings
+    └── test/java/com/example/mclaim/
+        ├── controller/ClaimControllerSecurityTest.java      401 / 403 / 200 through the whole chain
+        ├── security/PartnerAuthFilterTest.java              header mode, JWT mode, unknown, inactive
+        ├── service/PartnerClientCacheServiceTest.java       cache, evict, 404 from mdb
+        ├── service/PartnerCallbackServiceTest.java
+        ├── service/claim/PartnerClaimServiceRegistryTest.java  PA/PB routing
+        └── utilities/ApiKeyCipherTest.java
 ```
 
 The strategy interface `PartnerClaimService` sits in `service`, not `intf`, because `intf` is for Feign clients.
+
+## Adding a partner
+
+1. Add its code to `PartnerCode`.
+2. Add a service class per API, e.g. `PcClaimService implements PartnerClaimService`.
+3. Insert its rows in mdb (`partner_client`, `partner_permission`, `partner_callback`).
