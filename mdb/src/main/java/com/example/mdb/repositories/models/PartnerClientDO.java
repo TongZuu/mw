@@ -1,5 +1,6 @@
 package com.example.mdb.repositories.models;
 
+import com.example.base.repository.model.BaseDO;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -30,7 +31,7 @@ import java.util.Set;
 @AllArgsConstructor
 @Entity
 @Table(name = "partner_client")
-public class PartnerClient {
+public class PartnerClientDO extends BaseDO {
 
     @Id
     @Column(name = "client_id", length = 100)
@@ -58,4 +59,10 @@ public class PartnerClient {
     @MapKeyColumn(name = "business_type", length = 50)
     @Column(name = "callback_url", nullable = false, length = 500)
     private Map<String, String> callbackUrls = new HashMap<>();
+
+    /** Check what other DOs return here (class name or table name) and do the same. */
+    @Override
+    public String getObjectName() {
+        return "PartnerClientDO";
+    }
 }

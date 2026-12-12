@@ -1,7 +1,8 @@
 package com.example.mdb.controller;
 
-import com.example.mdb.domain.PartnerClientResBO;
+import com.example.mdb.domain.PartnerClientBO;
 import com.example.mdb.facade.PartnerClientFacade;
+import com.example.mdb.repositories.models.PartnerClientDO;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -27,18 +28,23 @@ class PartnerClientControllerTest {
     private PartnerClientFacade partnerClientFacade;
 
     @Test
-    void returnsPartner() throws Exception {
-        given(partnerClientFacade.getPartnerClient("client-pa")).willReturn(Optional.of(PartnerClientResBO.builder()
+    void returnsPartnerBuiltFromDO() throws Exception {
+        PartnerClientBO partner = new PartnerClientBO();
+        partner.populateFromDO(PartnerClientDO.builder()
                 .clientId("client-pa")
                 .partnerCode("PA")
+                .apiKeyEnc("encrypted")
                 .active(true)
                 .permissions(Set.of("claim:create"))
                 .callbackUrls(Map.of("CLAIM_STATUS", "https://pa.example.com/claim-status"))
-                .build()));
+                .build());
+        given(partnerClientFacade.getPartnerClient("client-pa")).willReturn(Optional.of(partner));
 
         mockMvc.perform(get("/api/v1/partner-clients/client-pa"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.clientId").value("client-pa"))
                 .andExpect(jsonPath("$.partnerCode").value("PA"))
+                .andExpect(jsonPath("$.apiKeyEnc").value("encrypted"))
                 .andExpect(jsonPath("$.active").value(true))
                 .andExpect(jsonPath("$.permissions[0]").value("claim:create"))
                 .andExpect(jsonPath("$.callbackUrls.CLAIM_STATUS").value("https://pa.example.com/claim-status"));

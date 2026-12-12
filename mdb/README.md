@@ -16,17 +16,18 @@ mdb/
 │   └── partner_client.sql                      NEW   DDL for partner_client, partner_callback, partner_permission
 └── src/
     ├── main/java/com/example/
+    │   ├── base/                                  STAND-IN  BaseDO and AbstractBO from the shared base library
     │   ├── mdb/
     │   │   ├── controller/
     │   │   │   └── PartnerClientController.java   NEW   GET /api/v1/partner-clients/{clientId}
     │   │   ├── domain/
-    │   │   │   └── PartnerClientResBO.java        NEW   API response
+    │   │   │   └── PartnerClientBO.java           NEW   extends AbstractBO<PartnerClientDO>
     │   │   ├── facade/
     │   │   │   └── PartnerClientFacade.java       NEW
     │   │   ├── repositories/
-    │   │   │   ├── PartnerClientRepository.java   NEW   extends JpaRepository<PartnerClient, String>
+    │   │   │   ├── PartnerClientRepository.java   NEW   extends JpaRepository<PartnerClientDO, String>
     │   │   │   └── models/
-    │   │   │       └── PartnerClient.java         NEW   @Entity; permissions and callbacks
+    │   │   │       └── PartnerClientDO.java       NEW   @Entity, extends BaseDO; permissions and callbacks
     │   │   │                                            as @ElementCollection
     │   │   └── service/
     │   │       └── PartnerClientService.java      NEW

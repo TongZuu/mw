@@ -1,6 +1,6 @@
 package com.example.mdb.repositories;
 
-import com.example.mdb.repositories.models.PartnerClient;
+import com.example.mdb.repositories.models.PartnerClientDO;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +26,7 @@ class PartnerClientRepositoryTest {
 
     @Test
     void loadsPartnerWithPermissionsAndCallbacks() {
-        partnerClientRepository.save(PartnerClient.builder()
+        partnerClientRepository.save(PartnerClientDO.builder()
                 .clientId("client-pa")
                 .partnerCode("PA")
                 .apiKeyEnc("encrypted")
@@ -37,7 +37,7 @@ class PartnerClientRepositoryTest {
         entityManager.flush();
         entityManager.clear();
 
-        PartnerClient found = partnerClientRepository.findWithDetailsByClientId("client-pa").orElseThrow();
+        PartnerClientDO found = partnerClientRepository.findWithDetailsByClientId("client-pa").orElseThrow();
 
         assertThat(found.getPartnerCode()).isEqualTo("PA");
         assertThat(found.isActive()).isTrue();

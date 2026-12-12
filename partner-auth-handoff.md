@@ -31,7 +31,8 @@ and `mdb` with the real db-service package.
 | `intf/domain` | Models for the Feign clients (mclaim) |
 | `service` | Business logic. Calls other microservices or gets data from mdb |
 | `repositories` | Interfaces that extend `JpaRepository` (mdb) |
-| `repositories/models` | JPA entities (mdb) |
+| `repositories/models` | JPA entities (mdb). Names end in `DO` and extend `BaseDO` |
+| `domain` (mdb) | BOs named `XxxBO`, extending `AbstractBO<XxxDO>` and filled with `populateFromDO` |
 | `constant`, `error`, `properties`, `aop`, `utilities`, `configuration` | What the names say |
 | `security` | **New in mclaim**: the auth filter classes, since no existing package fits |
 

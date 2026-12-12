@@ -1,14 +1,12 @@
 package com.example.mdb.service;
 
-import com.example.mdb.domain.PartnerClientResBO;
+import com.example.mdb.domain.PartnerClientBO;
 import com.example.mdb.repositories.PartnerClientRepository;
-import com.example.mdb.repositories.models.PartnerClient;
+import com.example.mdb.repositories.models.PartnerClientDO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Optional;
 
 @Service
@@ -18,18 +16,13 @@ public class PartnerClientService {
     private final PartnerClientRepository partnerClientRepository;
 
     @Transactional(readOnly = true)
-    public Optional<PartnerClientResBO> findByClientId(String clientId) {
-        return partnerClientRepository.findWithDetailsByClientId(clientId).map(this::toResBO);
+    public Optional<PartnerClientBO> findByClientId(String clientId) {
+        return partnerClientRepository.findWithDetailsByClientId(clientId).map(PartnerClientService::toBO);
     }
 
-    private PartnerClientResBO toResBO(PartnerClient entity) {
-        return PartnerClientResBO.builder()
-                .clientId(entity.getClientId())
-                .partnerCode(entity.getPartnerCode())
-                .apiKeyEnc(entity.getApiKeyEnc())
-                .active(entity.isActive())
-                .permissions(new HashSet<>(entity.getPermissions()))
-                .callbackUrls(new HashMap<>(entity.getCallbackUrls()))
-                .build();
+    private static PartnerClientBO toBO(PartnerClientDO partnerClientDO) {
+        PartnerClientBO response = new PartnerClientBO();
+        response.populateFromDO(partnerClientDO);
+        return response;
     }
 }
