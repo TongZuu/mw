@@ -1,0 +1,106 @@
+package com.example.mclaim.security;
+
+import com.example.mclaim.constant.ClientIdSource;
+import com.example.mclaim.constant.PartnerCode;
+import com.example.mclaim.intf.domain.PartnerClientResBO;
+import com.example.mclaim.service.PartnerClientCacheService;
+import com.nimbusds.jwt.JWTParser;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.text.ParseException;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Identifies the partner from the request the sidecar forwards and sets a PartnerAuthenticationToken.
+ * When the client_id is missing, unknown or inactive, it sets nothing and Spring Security answers 401.
+ *
+ * <p>Not a @Component on purpose: SecurityConfig creates it, so Spring Boot does not also register it
+ * as a plain servlet filter.
+ */
+@Slf4j
+@RequiredArgsConstructor
+public class PartnerAuthFilter extends OncePerRequestFilter {
+
+    public static final String CLIENT_ID_HEADER = "X-Client-Id";
+    private static final String BEARER_PREFIX = "Bearer ";
+    private static final String AZP_CLAIM = "azp";
+    private static final String MDC_CLIENT_ID = "clientId";
+    private static final String MDC_PARTNER = "partner";
+
+    private final PartnerClientCacheService partnerClientCacheService;
+    private final ClientIdSource clientIdSource;
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
+        try {
+            resolveClientId(request)
+                    .flatMap(partnerClientCacheService::find)
+                    .filter(PartnerClientResBO::isActive)
+                    .flatMap(PartnerAuthFilter::toPartnerContext)
+                    .ifPresent(PartnerAuthFilter::authenticate);
+            filterChain.doFilter(request, response);
+        } finally {
+            MDC.remove(MDC_CLIENT_ID);
+            MDC.remove(MDC_PARTNER);
+        }
+    }
+
+    private Optional<String> resolveClientId(HttpServletRequest request) {
+        String clientId = switch (clientIdSource) {
+            case HEADER -> request.getHeader(CLIENT_ID_HEADER);
+            case BEARER_JWT -> clientIdFromBearerToken(request.getHeader(HttpHeaders.AUTHORIZATION));
+        };
+        return Optional.ofNullable(clientId).map(String::trim).filter(value -> !value.isEmpty());
+    }
+
+    /** Reads azp without checking the signature: the sidecar has already validated this token with Auth0. */
+    private static String clientIdFromBearerToken(String authorization) {
+        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
+            return null;
+        }
+        try {
+            return JWTParser.parse(authorization.substring(BEARER_PREFIX.length()).trim())
+                    .getJWTClaimsSet()
+                    .getStringClaim(AZP_CLAIM);
+        } catch (ParseException e) {
+            log.warn("Bearer token is not a readable JWT: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static Optional<PartnerContext> toPartnerContext(PartnerClientResBO partner) {
+        Optional<PartnerCode> partnerCode = PartnerCode.from(partner.getPartnerCode());
+        if (partnerCode.isEmpty()) {
+            log.warn("client_id {} has partner_code {}, which PartnerCode does not list",
+                    partner.getClientId(), partner.getPartnerCode());
+        }
+        Set<String> permissions = partner.getPermissions() == null ? Set.of() : Set.copyOf(partner.getPermissions());
+        return partnerCode.map(code -> new PartnerContext(partner.getClientId(), code, permissions));
+    }
+
+    private static void authenticate(PartnerContext partner) {
+        List<SimpleGrantedAuthority> authorities = partner.permissions().stream()
+                .map(SimpleGrantedAuthority::new)
+                .toList();
+        SecurityContext context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(new PartnerAuthenticationToken(partner, authorities));
+        SecurityContextHolder.setContext(context);
+        MDC.put(MDC_CLIENT_ID, partner.clientId());
+        MDC.put(MDC_PARTNER, partner.partnerCode().name());
+    }
+}
