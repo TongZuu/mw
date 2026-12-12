@@ -65,27 +65,15 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 
 ## Schema
 
-```sql
-CREATE TABLE partner_client (
-  client_id     VARCHAR(100) PRIMARY KEY,   -- Auth0 client id (azp)
-  partner_code  VARCHAR(20)  NOT NULL,      -- 'PA', 'PB'
-  api_key_enc   VARCHAR(500),               -- encrypted (AES-GCM / Jasypt / Vault), never plain text
-  active        BOOLEAN NOT NULL DEFAULT TRUE
-);
+Full DDL: `mdb/.database/partner_client.sql`. Four tables:
 
-CREATE TABLE partner_callback (
-  client_id     VARCHAR(100) REFERENCES partner_client(client_id),
-  business_type VARCHAR(50),
-  callback_url  VARCHAR(500) NOT NULL,
-  PRIMARY KEY (client_id, business_type)
-);
+- `permission` (code, description): master list of permission codes.
+- `partner_client` (client_id, partner_code, api_key_enc, active).
+- `partner_callback` (client_id, business_type, callback_url).
+- `partner_permission` (client_id, permission → `permission.code`).
 
-CREATE TABLE partner_permission (
-  client_id     VARCHAR(100) REFERENCES partner_client(client_id),
-  permission    VARCHAR(100),
-  PRIMARY KEY (client_id, permission)
-);
-```
+All of them are managed through mdb's CRUD API (see `mdb/README.md`). mdb encrypts the api_key on save;
+mclaim decrypts it for callbacks. Both use the same `partner.api-key-secret`.
 
 Add `role` / `role_permission` later only if the number of partners makes per-client permissions hard to manage.
 
