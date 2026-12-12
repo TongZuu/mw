@@ -1,0 +1,20 @@
+# Only the new settings. Merge them into the real application.yml.
+
+server:
+  # Only the sidecar in the same pod can reach mclaim. Anything else that calls mclaim
+  # directly (not through the sidecar) stops working, so check that first.
+  address: 127.0.0.1
+
+mdb:
+  # Reuse the existing mdb URL property if there is one, and change ${mdb.url} in MdbPartnerClient.
+  url: http://mdb:8080
+
+partner:
+  # HEADER: X-Client-Id set by the sidecar. BEARER_JWT: azp claim of the forwarded JWT.
+  client-id-source: HEADER
+  # Base64 of a 32-byte AES key, from a K8s secret or Vault. Never commit the real value.
+  # If it is missing, ApiKeyCipher stops the app at startup with "Set partner.api-key-secret".
+  api-key-secret: ${PARTNER_API_KEY_SECRET:}
+  cache:
+    ttl: 5m
+    maximum-size: 1000
