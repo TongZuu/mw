@@ -17,22 +17,27 @@ partner:
   # A client_id that is sent but unknown still gets 401. Once PA sends its real client_id, move PA to that
   # id in mdb and clients, and remove this line: a request with no client_id then gets 401.
   default-client-id: pa-legacy
-  # false for now: no permissions are set up yet, so any known, active partner can call every API.
+  # false: any known, active partner can call every API, whatever its permissions below say.
   # Set to true once every partner has its permissions below. Unknown or inactive partners get 401 either way.
   permission-check-enabled: false
   # Per partner (Auth0 client_id): which APIs it may call and which rule it uses per API.
   # The partner must also exist and be active in mdb. Put this block in the K8s ConfigMap.
-  #   permissions: codes from the Permission class.
-  #   rules: api -> rule name. An API not listed uses STANDARD, so list only the exceptions.
+  #   permissions: one per API, named after the API (codes from the Permission class).
+  #                List every API the partner may call; with the check on, any other API gets 403.
+  #   rules:       API name (from RuleApi) -> rule name. Only for APIs whose logic differs between partners;
+  #                an API not listed uses STANDARD, so list only the exceptions.
   # Keep the "[brackets]" on map keys: without them Spring drops "_" and other characters, and Auth0
   # client_ids are mixed case. mclaim refuses to start on an unknown permission, API or rule name.
+  # The two partners below are examples: replace the client_ids and permissions with the real ones.
   clients:
+    # PA: no client_id yet, so the placeholder from default-client-id. Uses STANDARD everywhere.
     "[pa-legacy]":
       permissions: [create-claim, get-policy]
-  #  "[eFgH5678clientIdOfPb]":
-  #    permissions: [create-claim]
-  #    rules:
-  #      "[CLAIM]": WITH_DOCUMENT
+    # PB: may call only create-claim, and creates claims with the WITH_DOCUMENT rule.
+    "[eFgH5678clientIdOfPb]":
+      permissions: [create-claim]
+      rules:
+        "[CLAIM]": WITH_DOCUMENT
   # Base64 of a 32-byte AES key, from a K8s secret or Vault. Never commit the real value.
   # If it is missing, ApiKeyCipher stops the app at startup with "Set partner.api-key-secret".
   api-key-secret: ${PARTNER_API_KEY_SECRET:}
