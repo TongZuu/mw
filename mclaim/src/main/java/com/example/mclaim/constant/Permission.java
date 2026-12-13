@@ -6,14 +6,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Permission codes: one per API, named after what it lets a partner do. Partners get them in
- * partner.clients[client_id].permissions; a code that is not here stops startup.
- * Use them in @PreAuthorize as: "@partnerPermission.has('" + Permission.CLAIM_CREATE + "')".
+ * Permission codes: one per API, named after the API (its operation, in kebab case), not grouped by resource.
+ * Partners get them in partner.clients[client_id].permissions; a code that is not here stops startup.
+ * Use them in @PreAuthorize as: "@partnerPermission.has('" + Permission.CREATE_CLAIM + "')".
  */
 public final class Permission {
 
-    public static final String CLAIM_CREATE = "claim:create";
-    public static final String POLICY_READ = "policy:read";
+    public static final String CREATE_CLAIM = "create-claim";
+    public static final String GET_POLICY = "get-policy";
 
     private Permission() {
     }

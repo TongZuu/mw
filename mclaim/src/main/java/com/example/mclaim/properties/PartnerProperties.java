@@ -52,7 +52,7 @@ public class PartnerProperties {
     @Setter
     public static class Client {
 
-        /** Permission codes from the Permission class, e.g. claim:create. */
+        /** Permission codes from the Permission class, e.g. create-claim. */
         private Set<String> permissions = new HashSet<>();
 
         /** api → rule name. An API not listed uses STANDARD, so list only the exceptions. */

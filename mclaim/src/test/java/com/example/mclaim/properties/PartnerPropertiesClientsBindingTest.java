@@ -21,17 +21,17 @@ class PartnerPropertiesClientsBindingTest {
                 partner:
                   clients:
                     "[aBcD1234_Xy]":
-                      permissions: [claim:create, eligibility:check]
+                      permissions: [create-claim, check-eligible]
                       rules:
                         "[CHECK_ELIGIBLE]": PRIOR_CLAIM_REQUIRED
                         "[CLAIM]": WITH_DOCUMENT
                     "[eFgH5678]":
-                      permissions: [claim:create]
+                      permissions: [create-claim]
                 """);
 
         assertThat(properties.getClients()).containsOnlyKeys("aBcD1234_Xy", "eFgH5678");
         PartnerProperties.Client first = properties.getClients().get("aBcD1234_Xy");
-        assertThat(first.getPermissions()).containsExactlyInAnyOrder("claim:create", "eligibility:check");
+        assertThat(first.getPermissions()).containsExactlyInAnyOrder("create-claim", "check-eligible");
         assertThat(first.getRules())
                 .containsEntry("CHECK_ELIGIBLE", "PRIOR_CLAIM_REQUIRED")
                 .containsEntry("CLAIM", "WITH_DOCUMENT");

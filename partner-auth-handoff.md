@@ -43,8 +43,9 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 1. **Authorization lives in mclaim.** What changes without a release lives in mdb: whether a partner exists and is
    active (the emergency switch), its api_key and callback URLs. What changes only with a contract change lives in
    mclaim's config (`partner.clients`, from the K8s ConfigMap): its permissions and rules. See `mclaim/README.md`.
-2. **Permissions are codes** (e.g. `claim:create`, `policy:read`), not URL patterns in the DB.
-   One per API. Endpoints are guarded with `@PreAuthorize("@partnerPermission.has('...')")`, which
+2. **Permissions are codes** (e.g. `create-claim`, `get-policy`), not URL patterns in the DB.
+   One per API, named after the API (e.g. `check-eligible`), not grouped by resource: the APIs are designed
+   by use case. Endpoints are guarded with `@PreAuthorize("@partnerPermission.has('...')")`, which
    `partner.permission-check-enabled` can switch off.
 3. **No `oauth2ResourceServer`.** A custom `OncePerRequestFilter` reads the client_id from the forwarded request,
    loads the partner from mdb (cached in mclaim), and sets a `PartnerAuthenticationToken` in the `SecurityContext`.
@@ -191,7 +192,7 @@ public class ClaimController {
     private final PartnerClaimServiceRegistry registry;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('claim:create')")
+    @PreAuthorize("hasAuthority('create-claim')")
     public ClaimResponse create(@RequestBody ClaimRequest req, PartnerAuthenticationToken auth) {
         var ctx = auth.getPartner();
         return registry.get(ctx.partnerCode()).createClaim(req, ctx);

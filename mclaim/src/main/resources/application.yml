@@ -28,9 +28,9 @@ partner:
   # client_ids are mixed case. mclaim refuses to start on an unknown permission, API or rule name.
   clients:
     "[pa-legacy]":
-      permissions: [claim:create, policy:read]
+      permissions: [create-claim, get-policy]
   #  "[eFgH5678clientIdOfPb]":
-  #    permissions: [claim:create]
+  #    permissions: [create-claim]
   #    rules:
   #      "[CLAIM]": WITH_DOCUMENT
   # Base64 of a 32-byte AES key, from a K8s secret or Vault. Never commit the real value.

@@ -25,7 +25,7 @@ public class ClaimController {
     private final ClaimFacade claimFacade;
 
     @PostMapping
-    @PreAuthorize("@partnerPermission.has('" + Permission.CLAIM_CREATE + "')")
+    @PreAuthorize("@partnerPermission.has('" + Permission.CREATE_CLAIM + "')")
     public ClaimResBO createClaim(@RequestBody ClaimReqBO request) {
         return claimFacade.createClaim(request);
     }

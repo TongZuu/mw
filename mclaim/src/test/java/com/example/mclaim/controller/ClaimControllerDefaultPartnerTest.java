@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = ClaimController.class, properties = {
         "partner.permission-check-enabled=true",
         "partner.default-client-id=pa-legacy",
-        "partner.clients[pa-legacy].permissions=claim:create"
+        "partner.clients[pa-legacy].permissions=create-claim"
 })
 @Import({SecurityConfig.class, PartnerProperties.class, PartnerAuthEntryPoint.class, PartnerPermissionChecker.class})
 class ClaimControllerDefaultPartnerTest {

@@ -23,8 +23,8 @@ class PartnerConfigValidatorTest {
     @Test
     void acceptsKnownPermissionsApisAndRules() {
         assertThatCode(() -> new PartnerConfigValidator(properties(Map.of(
-                "client-pa", client(Set.of("claim:create", "policy:read"), Map.of()),
-                "client-pb", client(Set.of("claim:create"), Map.of("CLAIM", "WITH_DOCUMENT")))), registries))
+                "client-pa", client(Set.of("create-claim", "get-policy"), Map.of()),
+                "client-pb", client(Set.of("create-claim"), Map.of("CLAIM", "WITH_DOCUMENT")))), registries))
                 .doesNotThrowAnyException();
     }
 
@@ -36,9 +36,9 @@ class PartnerConfigValidatorTest {
     @Test
     void refusesUnknownPermission() {
         assertThatThrownBy(() -> new PartnerConfigValidator(
-                properties(Map.of("client-pb", client(Set.of("claim:creat"), Map.of()))), registries))
+                properties(Map.of("client-pb", client(Set.of("create-clam"), Map.of()))), registries))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("partner.clients.client-pb.permissions: no permission claim:creat");
+                .hasMessageContaining("partner.clients.client-pb.permissions: no permission create-clam");
     }
 
     @Test
@@ -59,7 +59,7 @@ class PartnerConfigValidatorTest {
 
     @Test
     void acceptsDefaultClientIdThatIsConfigured() {
-        PartnerProperties properties = properties(Map.of("pa-legacy", client(Set.of("claim:create"), Map.of())));
+        PartnerProperties properties = properties(Map.of("pa-legacy", client(Set.of("create-claim"), Map.of())));
         properties.setDefaultClientId("pa-legacy");
 
         assertThatCode(() -> new PartnerConfigValidator(properties, registries)).doesNotThrowAnyException();
@@ -67,7 +67,7 @@ class PartnerConfigValidatorTest {
 
     @Test
     void refusesDefaultClientIdThatIsNotConfigured() {
-        PartnerProperties properties = properties(Map.of("client-pb", client(Set.of("claim:create"), Map.of())));
+        PartnerProperties properties = properties(Map.of("client-pb", client(Set.of("create-claim"), Map.of())));
         properties.setDefaultClientId("pa-legacy");
 
         assertThatThrownBy(() -> new PartnerConfigValidator(properties, registries))
@@ -77,8 +77,8 @@ class PartnerConfigValidatorTest {
     @Test
     void listsEveryProblemAtOnce() {
         assertThatThrownBy(() -> new PartnerConfigValidator(properties(Map.of(
-                "client-pb", client(Set.of("claim:creat"), Map.of("CLAIM", "TYPO")))), registries))
-                .hasMessageContaining("no permission claim:creat")
+                "client-pb", client(Set.of("create-clam"), Map.of("CLAIM", "TYPO")))), registries))
+                .hasMessageContaining("no permission create-clam")
                 .hasMessageContaining("no CLAIM rule named TYPO");
     }
 
@@ -89,10 +89,10 @@ class PartnerConfigValidatorTest {
                         ClaimRuleRegistry.class, PartnerConfigValidator.class);
 
         runner.withBean(PartnerProperties.class, () -> properties(Map.of(
-                        "pb", client(Set.of("claim:create"), Map.of("CLAIM", "WITH_DOCUMENT")))))
+                        "pb", client(Set.of("create-claim"), Map.of("CLAIM", "WITH_DOCUMENT")))))
                 .run(context -> assertThat(context).hasNotFailed().hasSingleBean(PartnerConfigValidator.class));
         runner.withBean(PartnerProperties.class, () -> properties(Map.of(
-                        "pb", client(Set.of("claim:create"), Map.of("CLAIM", "TYPO")))))
+                        "pb", client(Set.of("create-claim"), Map.of("CLAIM", "TYPO")))))
                 .run(context -> assertThat(context).hasFailed()
                         .getFailure().rootCause().hasMessageContaining("no CLAIM rule named TYPO"));
     }

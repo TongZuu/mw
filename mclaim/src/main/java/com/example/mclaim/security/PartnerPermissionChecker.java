@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Permission check used in @PreAuthorize, so it can be switched off with partner.permission-check-enabled:
- * {@code @PreAuthorize("@partnerPermission.has('" + Permission.CLAIM_CREATE + "')")}.
+ * {@code @PreAuthorize("@partnerPermission.has('" + Permission.CREATE_CLAIM + "')")}.
  */
 @Slf4j
 @Component("partnerPermission")

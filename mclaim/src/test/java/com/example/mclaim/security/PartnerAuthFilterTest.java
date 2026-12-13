@@ -45,7 +45,7 @@ class PartnerAuthFilterTest {
         assertThat(auth).isInstanceOf(PartnerAuthenticationToken.class);
         assertThat(auth.getName()).isEqualTo("client-pa");
         assertThat(auth.getAuthorities()).extracting(GrantedAuthority::getAuthority)
-                .containsExactlyInAnyOrder("claim:create", "policy:read");
+                .containsExactlyInAnyOrder("create-claim", "get-policy");
         PartnerContext partner = ((PartnerAuthenticationToken) auth).getPartner();
         assertThat(partner.partnerCode()).isEqualTo("PA");
         assertThat(partner.ruleFor("CLAIM")).isEqualTo("WITH_DOCUMENT");
@@ -68,7 +68,7 @@ class PartnerAuthFilterTest {
         PartnerContext partner = ((PartnerAuthenticationToken) SecurityContextHolder.getContext().getAuthentication())
                 .getPartner();
         assertThat(partner.clientId()).isEqualTo("client-pa");
-        assertThat(partner.permissions()).containsExactlyInAnyOrder("claim:create", "policy:read");
+        assertThat(partner.permissions()).containsExactlyInAnyOrder("create-claim", "get-policy");
         assertThat(partner.ruleFor("CLAIM")).isEqualTo("WITH_DOCUMENT");
     }
 
@@ -182,7 +182,7 @@ class PartnerAuthFilterTest {
     private void run(ClientIdSource source, MockHttpServletRequest request, String defaultClientId) throws Exception {
         MockFilterChain chain = new MockFilterChain();
         PartnerProperties.Client clientPa = new PartnerProperties.Client();
-        clientPa.setPermissions(Set.of("claim:create", "policy:read"));
+        clientPa.setPermissions(Set.of("create-claim", "get-policy"));
         clientPa.setRules(Map.of("CLAIM", "WITH_DOCUMENT"));
         new PartnerAuthFilter(cacheService, source, Map.of("client-pa", clientPa), defaultClientId)
                 .doFilter(request, new MockHttpServletResponse(), chain);

@@ -26,7 +26,7 @@ mclaim/
     │   │   │   └── FeignConfig.java                 STAND-IN  @EnableFeignClients
     │   │   ├── mclaim/
     │   │   │   ├── constant/
-    │   │   │   │   ├── Permission.java              NEW       permission codes, e.g. "claim:create"; all()
+    │   │   │   │   ├── Permission.java              NEW       permission codes, e.g. "create-claim"; all()
     │   │   │   │   ├── BusinessType.java            NEW       callback flows, e.g. CLAIM_STATUS
     │   │   │   │   └── ClientIdSource.java          NEW       HEADER or BEARER_JWT
     │   │   │   ├── controller/
@@ -102,9 +102,9 @@ Rule interfaces such as `ClaimRule` sit in `service`, not `intf`, because `intf`
 partner:
   clients:
     "[aBcD1234clientIdOfPa]":
-      permissions: [claim:create, policy:read]
+      permissions: [create-claim, get-policy]
     "[eFgH5678clientIdOfPb]":
-      permissions: [claim:create]
+      permissions: [create-claim]
       rules:
         "[CLAIM]": WITH_DOCUMENT
 ```
@@ -164,7 +164,8 @@ No code names a partner, and adding one is a reviewed change.
 `WithDocumentClaimRule implements ClaimRule` with `ruleName()` = `"WITH_DOCUMENT"`, and ship the code and the
 `partner.clients` entry in the same release. Other partners can use the rule later too.
 
-**A new API:** add its permission to `Permission` and `@PreAuthorize` on the endpoint. If its logic differs
+**A new API:** add its permission to `Permission`, named after the API (`/checkEligible` → `CHECK_ELIGIBLE =
+"check-eligible"`), and `@PreAuthorize` on the endpoint. If its logic differs
 between partners, also add its name to `RuleApi`, an interface `XxxRule extends Rule`,
 `XxxRuleRegistry extends RuleRegistry<XxxRule>` (three lines, like `ClaimRuleRegistry`) and a `STANDARD` rule;
 mclaim refuses to start without it. The facade then calls `xxxRuleRegistry.forCurrentPartner().method(...)`:
@@ -187,7 +188,7 @@ clientId stored with the claim when it was created.
 
 ## Permission check on or off
 
-Endpoints use `@PreAuthorize("@partnerPermission.has('" + Permission.CLAIM_CREATE + "')")`.
+Endpoints use `@PreAuthorize("@partnerPermission.has('" + Permission.CREATE_CLAIM + "')")`.
 `partner.permission-check-enabled` decides what that does:
 
 | Setting | Known, active partner | Unknown or inactive partner |

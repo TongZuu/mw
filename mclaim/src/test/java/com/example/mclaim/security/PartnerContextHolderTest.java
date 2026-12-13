@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PartnerContextHolderTest {
 
-    private final PartnerContext partner = new PartnerContext("client-pa", "PA", Set.of("claim:create"), null);
+    private final PartnerContext partner = new PartnerContext("client-pa", "PA", Set.of("create-claim"), null);
 
     @AfterEach
     void clearContext() {
