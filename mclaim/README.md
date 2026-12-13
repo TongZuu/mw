@@ -37,7 +37,7 @@ mclaim/
     │   │   │   ├── error/
     │   │   │   │   └── RuleNotFoundException.java   NEW       rule name with no class (startup check stops it first)
     │   │   │   ├── facade/
-    │   │   │   │   └── ClaimFacade.java             NEW       picks the partner's CLAIM rule
+    │   │   │   │   └── ClaimFacade.java             NEW       claimRuleRegistry.forCurrentPartner()
     │   │   │   ├── intf/
     │   │   │   │   ├── MdbPartnerClient.java        NEW       Feign: get a partner from mdb
     │   │   │   │   ├── PartnerCallbackClient.java   NEW       Feign: callback with a dynamic URL
@@ -167,7 +167,8 @@ No code names a partner, and adding one is a reviewed change.
 **A new API:** add its permission to `Permission` and `@PreAuthorize` on the endpoint. If its logic differs
 between partners, also add its name to `RuleApi`, an interface `XxxRule extends Rule`,
 `XxxRuleRegistry extends RuleRegistry<XxxRule>` (three lines, like `ClaimRuleRegistry`) and a `STANDARD` rule;
-mclaim refuses to start without it.
+mclaim refuses to start without it. The facade then calls `xxxRuleRegistry.forCurrentPartner().method(...)`:
+the API name is written only once, in the registry.
 
 ## Getting the current partner
 

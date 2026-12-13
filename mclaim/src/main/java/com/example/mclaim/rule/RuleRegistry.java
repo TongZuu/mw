@@ -1,6 +1,7 @@
 package com.example.mclaim.rule;
 
 import com.example.mclaim.error.RuleNotFoundException;
+import com.example.mclaim.security.PartnerContextHolder;
 
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +40,15 @@ public abstract class RuleRegistry<T extends Rule> {
 
     public boolean has(String ruleName) {
         return rules.containsKey(ruleName);
+    }
+
+    /**
+     * The rule the partner of the current request uses for this registry's API: the one in
+     * partner.clients[client_id].rules, or STANDARD. Use this in facades, so the API name is written only once,
+     * in the registry's constructor. Works only on the request's thread, like PartnerContextHolder.
+     */
+    public T forCurrentPartner() {
+        return get(PartnerContextHolder.current().ruleFor(api));
     }
 
     /**
