@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Example of an existing controller after the change: one controller for all partners.
- * The only addition per endpoint is @PreAuthorize with its permission code.
+ * The only addition per endpoint is @PreAuthorize with its permission code, through @partnerPermission
+ * so that partner.permission-check-enabled can switch all checks off.
  * No partner parameter: code below gets it from PartnerContextHolder.
  */
 @RestController
@@ -24,7 +25,7 @@ public class ClaimController {
     private final ClaimFacade claimFacade;
 
     @PostMapping
-    @PreAuthorize("hasAuthority('" + Permission.CLAIM_CREATE + "')")
+    @PreAuthorize("@partnerPermission.has('" + Permission.CLAIM_CREATE + "')")
     public ClaimResBO createClaim(@RequestBody ClaimReqBO request) {
         return claimFacade.createClaim(request);
     }

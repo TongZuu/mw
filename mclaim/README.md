@@ -53,6 +53,7 @@ mclaim/
     │   │   │   │   ├── PartnerAuthEntryPoint.java   NEW       401 body
     │   │   │   │   └── PartnerContext.java          NEW       record: clientId, partnerCode, permissions
     │   │   │   │   ├── PartnerContextHolder.java    NEW       current partner of the request
+    │   │   │   │   ├── PartnerPermissionChecker.java NEW      @partnerPermission.has(...), can be switched off
     │   │   │   ├── service/
     │   │   │   │   ├── PartnerClientCacheService.java NEW     calls mdb, caches with Caffeine
     │   │   │   │   ├── PartnerCallbackService.java  NEW       sends callbacks
@@ -68,7 +69,8 @@ mclaim/
     │   └── resources/
     │       └── application.yml                      CHANGE    merge in the new settings
     └── test/java/com/example/mclaim/
-        ├── controller/ClaimControllerSecurityTest.java      401 / 403 / 200 through the whole chain
+        ├── controller/ClaimControllerSecurityTest.java      401 / 403 / 200 with the permission check on
+        ├── controller/ClaimControllerPermissionOffTest.java  check off: any known, active partner passes
         ├── security/PartnerAuthFilterTest.java              header mode, JWT mode, unknown, inactive
         ├── security/PartnerContextHolderTest.java
         ├── service/PartnerClientCacheServiceTest.java       cache, evict, 404 from mdb
@@ -99,3 +101,15 @@ It works only on the request's thread. Code that runs outside the request (sched
 `@Async`, `CompletableFuture`) has no partner there and gets an `IllegalStateException`: pass the clientId to it
 explicitly, e.g. `partnerCallbackService.sendCallback(clientId, BusinessType.CLAIM_STATUS, payload)`, with the
 clientId stored with the claim when it was created.
+
+## Permission check on or off
+
+Endpoints use `@PreAuthorize("@partnerPermission.has('" + Permission.CLAIM_CREATE + "')")`.
+`partner.permission-check-enabled` decides what that does:
+
+| Setting | Known, active partner | Unknown or inactive partner |
+|---|---|---|
+| `false` (application.yml for now) | Passes every API, with or without permissions | 401 |
+| `true` (the default in code) | Passes only APIs whose permission it has, 403 otherwise | 401 |
+
+So the annotations can be added now; turn the check on once `partner_permission` is filled in.

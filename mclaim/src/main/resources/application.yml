@@ -12,6 +12,9 @@ mdb:
 partner:
   # HEADER: X-Client-Id set by the sidecar. BEARER_JWT: azp claim of the forwarded JWT.
   client-id-source: HEADER
+  # false for now: no permissions are set up yet, so any known, active partner can call every API.
+  # Set to true once partner_permission is filled in. Unknown or inactive partners get 401 either way.
+  permission-check-enabled: false
   # Base64 of a 32-byte AES key, from a K8s secret or Vault. Never commit the real value.
   # If it is missing, ApiKeyCipher stops the app at startup with "Set partner.api-key-secret".
   api-key-secret: ${PARTNER_API_KEY_SECRET:}

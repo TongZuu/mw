@@ -9,6 +9,7 @@ import com.example.mclaim.properties.PartnerProperties;
 import com.example.mclaim.security.PartnerAuthEntryPoint;
 import com.example.mclaim.security.PartnerContext;
 import com.example.mclaim.security.PartnerContextHolder;
+import com.example.mclaim.security.PartnerPermissionChecker;
 import com.example.mclaim.service.PartnerClientCacheService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,9 +33,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The whole chain: filter → 401 entry point → @PreAuthorize → 403 handler → controller. */
-@WebMvcTest(ClaimController.class)
-@Import({SecurityConfig.class, PartnerProperties.class, PartnerAuthEntryPoint.class})
+/** The whole chain with the permission check on: filter → 401 entry point → @PreAuthorize → 403 handler → controller. */
+@WebMvcTest(controllers = ClaimController.class, properties = "partner.permission-check-enabled=true")
+@Import({SecurityConfig.class, PartnerProperties.class, PartnerAuthEntryPoint.class, PartnerPermissionChecker.class})
 class ClaimControllerSecurityTest {
 
     @Autowired
