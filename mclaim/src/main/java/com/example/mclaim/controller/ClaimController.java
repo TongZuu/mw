@@ -4,7 +4,6 @@ import com.example.mclaim.constant.Permission;
 import com.example.mclaim.domain.ClaimReqBO;
 import com.example.mclaim.domain.ClaimResBO;
 import com.example.mclaim.facade.ClaimFacade;
-import com.example.mclaim.security.PartnerAuthenticationToken;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,8 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Example of an existing controller after the change: one controller for all partners.
- * For each endpoint: add @PreAuthorize with its permission code, add the
- * PartnerAuthenticationToken parameter, and pass the partner on.
+ * The only addition per endpoint is @PreAuthorize with its permission code.
+ * No partner parameter: code below gets it from PartnerContextHolder.
  */
 @RestController
 @RequestMapping("/api/v1/claims")
@@ -26,7 +25,7 @@ public class ClaimController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('" + Permission.CLAIM_CREATE + "')")
-    public ClaimResBO createClaim(@RequestBody ClaimReqBO request, PartnerAuthenticationToken auth) {
-        return claimFacade.createClaim(request, auth.getPartner());
+    public ClaimResBO createClaim(@RequestBody ClaimReqBO request) {
+        return claimFacade.createClaim(request);
     }
 }

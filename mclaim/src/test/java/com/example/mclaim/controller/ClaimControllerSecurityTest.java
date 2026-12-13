@@ -8,6 +8,7 @@ import com.example.mclaim.intf.domain.PartnerClientResBO;
 import com.example.mclaim.properties.PartnerProperties;
 import com.example.mclaim.security.PartnerAuthEntryPoint;
 import com.example.mclaim.security.PartnerContext;
+import com.example.mclaim.security.PartnerContextHolder;
 import com.example.mclaim.service.PartnerClientCacheService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,9 +21,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -76,20 +78,24 @@ class ClaimControllerSecurityTest {
         mockMvc.perform(createClaim().header("X-Client-Id", "client-pa"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
-        verify(claimFacade, never()).createClaim(any(), any());
+        verify(claimFacade, never()).createClaim(any());
     }
 
     @Test
-    void passesPartnerToFacadeWithPermission() throws Exception {
+    void facadeSeesPartnerThroughHolder() throws Exception {
         given(partnerClientCacheService.find("client-pb"))
                 .willReturn(Optional.of(partner("client-pb", "PB", true, Set.of("claim:create"))));
-        given(claimFacade.createClaim(any(), any())).willReturn(ClaimResBO.builder().status("RECEIVED").build());
+        AtomicReference<PartnerContext> partnerSeenByFacade = new AtomicReference<>();
+        given(claimFacade.createClaim(any())).willAnswer(call -> {
+            partnerSeenByFacade.set(PartnerContextHolder.current());
+            return ClaimResBO.builder().status("RECEIVED").build();
+        });
 
         mockMvc.perform(createClaim().header("X-Client-Id", "client-pb"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RECEIVED"));
-        verify(claimFacade).createClaim(any(), argThat((PartnerContext partner) ->
-                partner.clientId().equals("client-pb") && partner.partnerCode() == PartnerCode.PB));
+        assertThat(partnerSeenByFacade.get().clientId()).isEqualTo("client-pb");
+        assertThat(partnerSeenByFacade.get().partnerCode()).isEqualTo(PartnerCode.PB);
     }
 
     private static MockHttpServletRequestBuilder createClaim() {

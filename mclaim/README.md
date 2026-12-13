@@ -31,7 +31,7 @@ mclaim/
     │   │   │   │   ├── BusinessType.java            NEW       callback flows, e.g. CLAIM_STATUS
     │   │   │   │   └── ClientIdSource.java          NEW       HEADER or BEARER_JWT
     │   │   │   ├── controller/
-    │   │   │   │   └── ClaimController.java         CHANGE    @PreAuthorize + PartnerAuthenticationToken param
+    │   │   │   │   └── ClaimController.java         CHANGE    add @PreAuthorize; no partner param
     │   │   │   ├── domain/
     │   │   │   │   ├── ClaimReqBO.java              STAND-IN  existing API models
     │   │   │   │   └── ClaimResBO.java              STAND-IN
@@ -52,6 +52,7 @@ mclaim/
     │   │   │   │   ├── PartnerAuthenticationToken.java NEW
     │   │   │   │   ├── PartnerAuthEntryPoint.java   NEW       401 body
     │   │   │   │   └── PartnerContext.java          NEW       record: clientId, partnerCode, permissions
+    │   │   │   │   ├── PartnerContextHolder.java    NEW       current partner of the request
     │   │   │   ├── service/
     │   │   │   │   ├── PartnerClientCacheService.java NEW     calls mdb, caches with Caffeine
     │   │   │   │   ├── PartnerCallbackService.java  NEW       sends callbacks
@@ -69,6 +70,7 @@ mclaim/
     └── test/java/com/example/mclaim/
         ├── controller/ClaimControllerSecurityTest.java      401 / 403 / 200 through the whole chain
         ├── security/PartnerAuthFilterTest.java              header mode, JWT mode, unknown, inactive
+        ├── security/PartnerContextHolderTest.java
         ├── service/PartnerClientCacheServiceTest.java       cache, evict, 404 from mdb
         ├── service/PartnerCallbackServiceTest.java
         ├── service/claim/PartnerClaimServiceRegistryTest.java  PA/PB routing
@@ -82,3 +84,18 @@ The strategy interface `PartnerClaimService` sits in `service`, not `intf`, beca
 1. Add its code to `PartnerCode`.
 2. Add a service class per API, e.g. `PcClaimService implements PartnerClaimService`.
 3. Insert its rows in mdb (`partner_client`, `partner_permission`, `partner_callback`).
+
+## Getting the current partner
+
+Methods do not take `clientId` or `PartnerContext` as a parameter. Inside a partner request, anywhere below the
+controller:
+
+```java
+PartnerContext partner = PartnerContextHolder.current();      // clientId, partnerCode, permissions
+String clientId = PartnerContextHolder.currentClientId();
+```
+
+It works only on the request's thread. Code that runs outside the request (scheduler, batch, event listener,
+`@Async`, `CompletableFuture`) has no partner there and gets an `IllegalStateException`: pass the clientId to it
+explicitly, e.g. `partnerCallbackService.sendCallback(clientId, BusinessType.CLAIM_STATUS, payload)`, with the
+clientId stored with the claim when it was created.

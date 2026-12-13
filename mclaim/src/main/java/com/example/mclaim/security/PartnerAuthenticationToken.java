@@ -5,10 +5,7 @@ import org.springframework.security.core.GrantedAuthority;
 
 import java.util.Collection;
 
-/**
- * Authentication set by PartnerAuthFilter. A controller method can take it as a parameter
- * to get the partner: {@code create(@RequestBody ClaimReqBO req, PartnerAuthenticationToken auth)}.
- */
+/** Authentication set by PartnerAuthFilter. Read the partner through PartnerContextHolder. */
 public class PartnerAuthenticationToken extends AbstractAuthenticationToken {
 
     private final PartnerContext partner;

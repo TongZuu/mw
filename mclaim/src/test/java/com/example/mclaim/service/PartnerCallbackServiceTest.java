@@ -1,6 +1,12 @@
 package com.example.mclaim.service;
 
 import com.example.mclaim.constant.BusinessType;
+import com.example.mclaim.constant.PartnerCode;
+import com.example.mclaim.security.PartnerAuthenticationToken;
+import com.example.mclaim.security.PartnerContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import java.util.List;
+import java.util.Set;
 import com.example.mclaim.intf.PartnerCallbackClient;
 import com.example.mclaim.intf.domain.CallbackReqBO;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
@@ -35,6 +41,23 @@ class PartnerCallbackServiceTest {
         given(apiKeyCipher.decrypt("encrypted")).willReturn("plain-key");
 
         callbackService.sendCallback("client-pa", BusinessType.CLAIM_STATUS, payload);
+
+        verify(callbackClient).sendCallback(URI.create("https://pa.example.com/claim-status"), "plain-key", payload);
+    }
+
+    @Test
+    void sendsToPartnerOfCurrentRequest() {
+        SecurityContextHolder.getContext().setAuthentication(new PartnerAuthenticationToken(
+                new PartnerContext("client-pa", PartnerCode.PA, Set.of()), List.of()));
+        given(cacheService.find("client-pa")).willReturn(Optional.of(partner(
+                Map.of("CLAIM_STATUS", "https://pa.example.com/claim-status"))));
+        given(apiKeyCipher.decrypt("encrypted")).willReturn("plain-key");
+
+        try {
+            callbackService.sendCallback(BusinessType.CLAIM_STATUS, payload);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
 
         verify(callbackClient).sendCallback(URI.create("https://pa.example.com/claim-status"), "plain-key", payload);
     }
