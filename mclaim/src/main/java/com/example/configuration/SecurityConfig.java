@@ -29,7 +29,7 @@ public class SecurityConfig {
                                             PartnerAuthEntryPoint partnerAuthEntryPoint) throws Exception {
         PartnerAuthFilter partnerAuthFilter =
                 new PartnerAuthFilter(partnerClientCacheService, partnerProperties.getClientIdSource(),
-                        partnerProperties.getFlows());
+                        partnerProperties.getClients());
 
         return http
                 .csrf(AbstractHttpConfigurer::disable)

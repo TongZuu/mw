@@ -13,14 +13,21 @@ partner:
   # HEADER: X-Client-Id set by the sidecar. BEARER_JWT: azp claim of the forwarded JWT.
   client-id-source: HEADER
   # false for now: no permissions are set up yet, so any known, active partner can call every API.
-  # Set to true once partner_permission is filled in. Unknown or inactive partners get 401 either way.
+  # Set to true once every partner has its permissions below. Unknown or inactive partners get 401 either way.
   permission-check-enabled: false
-  # Which flow a partner uses per API; an API not listed uses STANDARD. List only the exceptions.
-  # Keep the "[brackets]": without them Spring drops "_" and other characters from map keys,
-  # and Auth0 client_ids are mixed case. mclaim refuses to start if an API or flow name has no class.
-  flows: {}
-  #  "[aBcD1234clientIdOfPb]":
-  #    "[CLAIM]": WITH_DOCUMENT
+  # Per partner (Auth0 client_id): which APIs it may call and which rule it uses per API.
+  # The partner must also exist and be active in mdb. Put this block in the K8s ConfigMap.
+  #   permissions: codes from the Permission class.
+  #   rules: api -> rule name. An API not listed uses STANDARD, so list only the exceptions.
+  # Keep the "[brackets]" on map keys: without them Spring drops "_" and other characters, and Auth0
+  # client_ids are mixed case. mclaim refuses to start on an unknown permission, API or rule name.
+  clients: {}
+  #  "[aBcD1234clientIdOfPa]":
+  #    permissions: [claim:create, policy:read]
+  #  "[eFgH5678clientIdOfPb]":
+  #    permissions: [claim:create]
+  #    rules:
+  #      "[CLAIM]": WITH_DOCUMENT
   # Base64 of a 32-byte AES key, from a K8s secret or Vault. Never commit the real value.
   # If it is missing, ApiKeyCipher stops the app at startup with "Set partner.api-key-secret".
   api-key-secret: ${PARTNER_API_KEY_SECRET:}

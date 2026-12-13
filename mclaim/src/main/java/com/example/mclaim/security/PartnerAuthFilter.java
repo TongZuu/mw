@@ -2,6 +2,7 @@ package com.example.mclaim.security;
 
 import com.example.mclaim.constant.ClientIdSource;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
+import com.example.mclaim.properties.PartnerProperties;
 import com.example.mclaim.service.PartnerClientCacheService;
 import com.nimbusds.jwt.JWTParser;
 import jakarta.servlet.FilterChain;
@@ -40,11 +41,13 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
     private static final String AZP_CLAIM = "azp";
     private static final String MDC_CLIENT_ID = "clientId";
     private static final String MDC_PARTNER = "partner";
+    /** A partner in mdb but not in partner.clients: no permissions, STANDARD rules. */
+    private static final PartnerProperties.Client NOT_CONFIGURED = new PartnerProperties.Client();
 
     private final PartnerClientCacheService partnerClientCacheService;
     private final ClientIdSource clientIdSource;
-    /** client_id → (api → flow name), from partner.flows in application.yml */
-    private final Map<String, Map<String, String>> flowsByClientId;
+    /** client_id → permissions and rules, from partner.clients in application.yml */
+    private final Map<String, PartnerProperties.Client> clients;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -85,9 +88,11 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
         }
     }
 
+    /** mdb says the partner exists and is active; its permissions and rules come from config. */
     private PartnerContext toPartnerContext(PartnerClientResBO partner) {
+        PartnerProperties.Client config = clients.getOrDefault(partner.getClientId(), NOT_CONFIGURED);
         return new PartnerContext(partner.getClientId(), partner.getPartnerCode(),
-                partner.getPermissions(), flowsByClientId.get(partner.getClientId()));
+                config.getPermissions(), config.getRules());
     }
 
     private static void authenticate(PartnerContext partner) {

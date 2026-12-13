@@ -14,7 +14,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -57,7 +56,6 @@ class PartnerClientControllerTest {
                 .andExpect(jsonPath("$.result.partnerCode").value("PA"))
                 .andExpect(jsonPath("$.result.apiKeyEnc").value("encrypted"))
                 .andExpect(jsonPath("$.result.active").value(true))
-                .andExpect(jsonPath("$.result.permissions[0]").value("claim:create"))
                 .andExpect(jsonPath("$.result.callbackUrls.CLAIM_STATUS").value("https://pa.example.com/claim-status"));
     }
 
@@ -84,12 +82,12 @@ class PartnerClientControllerTest {
     @Test
     void postReturns400ForInvalidInput() throws Exception {
         given(partnerClientFacade.createPartnerClient(any()))
-                .willThrow(new ResultException("1", "Unknown permission(s): [claim:delte]"));
+                .willThrow(new ResultException("1", "partnerCode is required"));
 
         mockMvc.perform(post("/api/v1/partner-clients").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"clientId\":\"client-pa\",\"partnerCode\":\"PA\",\"permissions\":[\"claim:delte\"]}"))
+                        .content("{\"clientId\":\"client-pa\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("Unknown permission(s): [claim:delte]"));
+                .andExpect(jsonPath("$.message").value("partnerCode is required"));
     }
 
     @Test
@@ -117,7 +115,6 @@ class PartnerClientControllerTest {
                 .partnerCode("PA")
                 .apiKeyEnc("encrypted")
                 .active(true)
-                .permissions(Set.of("claim:create"))
                 .callbackUrls(Map.of("CLAIM_STATUS", "https://pa.example.com/claim-status"))
                 .build());
         return partner;

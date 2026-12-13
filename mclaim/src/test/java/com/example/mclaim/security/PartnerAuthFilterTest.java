@@ -2,6 +2,7 @@ package com.example.mclaim.security;
 
 import com.example.mclaim.constant.ClientIdSource;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
+import com.example.mclaim.properties.PartnerProperties;
 import com.example.mclaim.service.PartnerClientCacheService;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
@@ -47,7 +48,7 @@ class PartnerAuthFilterTest {
                 .containsExactlyInAnyOrder("claim:create", "policy:read");
         PartnerContext partner = ((PartnerAuthenticationToken) auth).getPartner();
         assertThat(partner.partnerCode()).isEqualTo("PA");
-        assertThat(partner.flowFor("CLAIM")).isEqualTo("WITH_DOCUMENT");
+        assertThat(partner.ruleFor("CLAIM")).isEqualTo("WITH_DOCUMENT");
     }
 
     @Test
@@ -85,7 +86,8 @@ class PartnerAuthFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("client-pz");
         PartnerContext partner = ((PartnerAuthenticationToken) SecurityContextHolder.getContext().getAuthentication())
                 .getPartner();
-        assertThat(partner.flowFor("CLAIM")).as("not in partner.flows").isEqualTo("STANDARD");
+        assertThat(partner.ruleFor("CLAIM")).as("not in partner.clients").isEqualTo("STANDARD");
+        assertThat(partner.permissions()).as("not in partner.clients").isEmpty();
     }
 
     @Test
@@ -123,7 +125,10 @@ class PartnerAuthFilterTest {
 
     private void run(ClientIdSource source, MockHttpServletRequest request) throws Exception {
         MockFilterChain chain = new MockFilterChain();
-        new PartnerAuthFilter(cacheService, source, Map.of("client-pa", Map.of("CLAIM", "WITH_DOCUMENT")))
+        PartnerProperties.Client clientPa = new PartnerProperties.Client();
+        clientPa.setPermissions(Set.of("claim:create", "policy:read"));
+        clientPa.setRules(Map.of("CLAIM", "WITH_DOCUMENT"));
+        new PartnerAuthFilter(cacheService, source, Map.of("client-pa", clientPa))
                 .doFilter(request, new MockHttpServletResponse(), chain);
         assertThat(chain.getRequest()).as("the filter always continues the chain").isNotNull();
     }
@@ -139,7 +144,6 @@ class PartnerAuthFilterTest {
                 .clientId(clientId)
                 .partnerCode(partnerCode)
                 .active(active)
-                .permissions(Set.of("claim:create", "policy:read"))
                 .build();
     }
 

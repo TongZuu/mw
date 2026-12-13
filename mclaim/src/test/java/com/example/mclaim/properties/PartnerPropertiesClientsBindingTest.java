@@ -12,28 +12,35 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** partner.flows keys must reach the code exactly as written: mixed-case client_ids and API names with "_". */
-class PartnerPropertiesFlowsBindingTest {
+/** partner.clients as written in the ConfigMap: keys must keep their case and "_", permissions keep their ":". */
+class PartnerPropertiesClientsBindingTest {
 
     @Test
-    void bracketedKeysKeepCaseAndUnderscores() throws Exception {
+    void bindsPermissionsAndRulesWithBracketedKeys() throws Exception {
         PartnerProperties properties = bind("""
                 partner:
-                  flows:
+                  clients:
                     "[aBcD1234_Xy]":
-                      "[CHECK_ELIGIBLE]": PRIOR_CLAIM_REQUIRED
-                      "[CLAIM]": WITH_DOCUMENT
+                      permissions: [claim:create, eligibility:check]
+                      rules:
+                        "[CHECK_ELIGIBLE]": PRIOR_CLAIM_REQUIRED
+                        "[CLAIM]": WITH_DOCUMENT
+                    "[eFgH5678]":
+                      permissions: [claim:create]
                 """);
 
-        assertThat(properties.getFlows()).containsOnlyKeys("aBcD1234_Xy");
-        assertThat(properties.getFlows().get("aBcD1234_Xy"))
+        assertThat(properties.getClients()).containsOnlyKeys("aBcD1234_Xy", "eFgH5678");
+        PartnerProperties.Client first = properties.getClients().get("aBcD1234_Xy");
+        assertThat(first.getPermissions()).containsExactlyInAnyOrder("claim:create", "eligibility:check");
+        assertThat(first.getRules())
                 .containsEntry("CHECK_ELIGIBLE", "PRIOR_CLAIM_REQUIRED")
                 .containsEntry("CLAIM", "WITH_DOCUMENT");
+        assertThat(properties.getClients().get("eFgH5678").getRules()).isEmpty();
     }
 
     @Test
-    void missingSettingMeansNoExceptions() throws Exception {
-        assertThat(bind("partner:\n  client-id-source: HEADER\n").getFlows()).isEmpty();
+    void missingSettingMeansNoPartnersConfigured() throws Exception {
+        assertThat(bind("partner:\n  client-id-source: HEADER\n").getClients()).isEmpty();
     }
 
     private static PartnerProperties bind(String yaml) throws Exception {

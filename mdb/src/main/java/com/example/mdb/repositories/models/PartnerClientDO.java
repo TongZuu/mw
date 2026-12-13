@@ -16,13 +16,11 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 /**
- * One partner client (an Auth0 client_id). Covers all three partner tables:
- * partner_permission and partner_callback are element collections of this entity.
+ * One partner client (an Auth0 client_id). Covers both partner tables:
+ * partner_callback is an element collection of this entity.
  */
 @Getter
 @Setter
@@ -45,12 +43,6 @@ public class PartnerClientDO extends BaseDO {
 
     @Column(name = "active", nullable = false)
     private boolean active;
-
-    @Builder.Default
-    @ElementCollection
-    @CollectionTable(name = "partner_permission", joinColumns = @JoinColumn(name = "client_id"))
-    @Column(name = "permission", length = 100)
-    private Set<String> permissions = new HashSet<>();
 
     /** business_type → callback_url */
     @Builder.Default

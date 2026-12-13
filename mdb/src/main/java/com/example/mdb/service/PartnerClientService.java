@@ -4,9 +4,7 @@ import com.example.mdb.domain.PartnerClientBO;
 import com.example.mdb.error.ErrorNotFoundException;
 import com.example.mdb.error.ResultException;
 import com.example.mdb.repositories.PartnerClientRepository;
-import com.example.mdb.repositories.PermissionRepository;
 import com.example.mdb.repositories.models.PartnerClientDO;
-import com.example.mdb.repositories.models.PermissionDO;
 import com.example.mdb.util.ApiKeyCipher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,11 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.net.URI;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Partner clients: the lookup mclaim uses, and CRUD for admins.
@@ -32,7 +27,6 @@ import java.util.stream.Collectors;
 public class PartnerClientService {
 
     private final PartnerClientRepository partnerClientRepository;
-    private final PermissionRepository permissionRepository;
     private final ApiKeyCipher apiKeyCipher;
 
     @Transactional(readOnly = true)
@@ -56,9 +50,7 @@ public class PartnerClientService {
         if (partnerClientRepository.existsById(input.getClientId())) {
             throw new ResultException("1", "Partner client already exists: " + input.getClientId());
         }
-        Set<String> permissions = input.getPermissions() == null ? Set.of() : input.getPermissions();
         Map<String, String> callbackUrls = input.getCallbackUrls() == null ? Map.of() : input.getCallbackUrls();
-        requireKnownPermissions(permissions);
         requireValidCallbackUrls(callbackUrls);
 
         PartnerClientDO partnerClient = PartnerClientDO.builder()
@@ -67,7 +59,6 @@ public class PartnerClientService {
                 .apiKeyEnc(StringUtils.hasText(input.getApiKey()) ? apiKeyCipher.encrypt(input.getApiKey()) : null)
                 .active(input.getActive() == null || input.getActive())
                 .build();
-        partnerClient.getPermissions().addAll(permissions);
         partnerClient.getCallbackUrls().putAll(callbackUrls);
 
         PartnerClientDO saved = partnerClientRepository.save(partnerClient);
@@ -76,7 +67,7 @@ public class PartnerClientService {
     }
 
     /**
-     * Changes only the fields that are not null. permissions and callbackUrls, when sent,
+     * Changes only the fields that are not null. callbackUrls, when sent,
      * replace the whole current set. apiKey, when sent, replaces the stored key.
      */
     @Transactional(rollbackFor = Exception.class)
@@ -93,11 +84,6 @@ public class PartnerClientService {
         if (StringUtils.hasText(input.getApiKey())) {
             partnerClient.setApiKeyEnc(apiKeyCipher.encrypt(input.getApiKey()));
         }
-        if (input.getPermissions() != null) {
-            requireKnownPermissions(input.getPermissions());
-            partnerClient.getPermissions().clear();
-            partnerClient.getPermissions().addAll(input.getPermissions());
-        }
         if (input.getCallbackUrls() != null) {
             requireValidCallbackUrls(input.getCallbackUrls());
             partnerClient.getCallbackUrls().clear();
@@ -108,7 +94,7 @@ public class PartnerClientService {
     }
 
     /**
-     * Deletes the partner with its permissions and callbacks. To stop a partner but keep its data,
+     * Deletes the partner with its callbacks. To stop a partner but keep its data,
      * update it with active = false instead.
      */
     @Transactional(rollbackFor = Exception.class)
@@ -124,19 +110,6 @@ public class PartnerClientService {
                 .orElseThrow(() -> new ErrorNotFoundException("data not found"));
     }
 
-    private void requireKnownPermissions(Set<String> codes) throws ResultException {
-        if (codes.isEmpty()) {
-            return;
-        }
-        Set<String> known = permissionRepository.findAllById(codes).stream()
-                .map(PermissionDO::getCode)
-                .collect(Collectors.toSet());
-        Set<String> unknown = new HashSet<>(codes);
-        unknown.removeAll(known);
-        if (!unknown.isEmpty()) {
-            throw new ResultException("1", "Unknown permission(s): " + unknown.stream().sorted().toList());
-        }
-    }
 
     /** Callback URLs must be absolute http(s) URLs: mclaim sends the api_key to them. */
     private static void requireValidCallbackUrls(Map<String, String> callbackUrls) throws ResultException {

@@ -18,7 +18,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.Optional;
-import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -75,7 +74,6 @@ class ClaimControllerPermissionOffTest {
                 .clientId(clientId)
                 .partnerCode("PA")
                 .active(active)
-                .permissions(Set.of())
                 .build();
     }
 }

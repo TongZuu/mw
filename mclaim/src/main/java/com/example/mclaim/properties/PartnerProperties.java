@@ -8,7 +8,9 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /** Settings under "partner" in application.yml. */
 @Getter
@@ -30,13 +32,25 @@ public class PartnerProperties {
     private String apiKeySecret;
 
     /**
-     * client_id → (api → flow name). Only partners that do not use STANDARD for some API are listed.
-     * Comes from application.yml (a K8s ConfigMap), so a change goes through review and a restart, and
-     * FlowConfigValidator stops startup when a name has no flow class.
+     * client_id → what that partner may call and which rules it uses. Comes from application.yml (a K8s
+     * ConfigMap), so a change goes through review and a rollout, and PartnerConfigValidator stops startup on
+     * an unknown permission, API or rule name. A partner must also exist and be active in mdb (401 otherwise).
      */
-    private Map<String, Map<String, String>> flows = new HashMap<>();
+    private Map<String, Client> clients = new HashMap<>();
 
     private final Cache cache = new Cache();
+
+    /** One partner in partner.clients. */
+    @Getter
+    @Setter
+    public static class Client {
+
+        /** Permission codes from the Permission class, e.g. claim:create. */
+        private Set<String> permissions = new HashSet<>();
+
+        /** api → rule name. An API not listed uses STANDARD, so list only the exceptions. */
+        private Map<String, String> rules = new HashMap<>();
+    }
 
     @Getter
     @Setter

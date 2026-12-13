@@ -26,7 +26,7 @@ mclaim/
     │   │   │   └── FeignConfig.java                 STAND-IN  @EnableFeignClients
     │   │   ├── mclaim/
     │   │   │   ├── constant/
-    │   │   │   │   ├── Permission.java              NEW       permission codes, e.g. "claim:create"
+    │   │   │   │   ├── Permission.java              NEW       permission codes, e.g. "claim:create"; all()
     │   │   │   │   ├── BusinessType.java            NEW       callback flows, e.g. CLAIM_STATUS
     │   │   │   │   └── ClientIdSource.java          NEW       HEADER or BEARER_JWT
     │   │   │   ├── controller/
@@ -35,37 +35,37 @@ mclaim/
     │   │   │   │   ├── ClaimReqBO.java              STAND-IN  existing API models
     │   │   │   │   └── ClaimResBO.java              STAND-IN
     │   │   │   ├── error/
-    │   │   │   │   └── FlowNotFoundException.java   NEW       flow name with no class (startup check stops it first)
+    │   │   │   │   └── RuleNotFoundException.java   NEW       rule name with no class (startup check stops it first)
     │   │   │   ├── facade/
-    │   │   │   │   └── ClaimFacade.java             NEW       picks the partner's CLAIM flow
-    │   │   │   ├── flow/                            NEW package
-    │   │   │   │   ├── Flow.java                    NEW       flowName(); STANDARD
-    │   │   │   │   ├── FlowApi.java                 NEW       API names in partner.flows, e.g. CLAIM
-    │   │   │   │   ├── FlowConfigValidator.java     NEW       stops startup on unknown API or flow name
-    │   │   │   │   └── FlowRegistry.java            NEW       base: flow by name, checked at startup
+    │   │   │   │   └── ClaimFacade.java             NEW       picks the partner's CLAIM rule
     │   │   │   ├── intf/
     │   │   │   │   ├── MdbPartnerClient.java        NEW       Feign: get a partner from mdb
     │   │   │   │   ├── PartnerCallbackClient.java   NEW       Feign: callback with a dynamic URL
     │   │   │   │   └── domain/
-    │   │   │   │       ├── PartnerClientResBO.java  NEW       partner as mdb returns it
+    │   │   │   │       ├── PartnerClientResBO.java  NEW       partner as mdb returns it (active, api key, callbacks)
     │   │   │   │       └── CallbackReqBO.java       NEW       callback payload (example fields)
     │   │   │   ├── properties/
-    │   │   │   │   └── PartnerProperties.java       NEW       client-id source, permission switch, flows, api key secret, cache
+    │   │   │   │   ├── PartnerConfigValidator.java  NEW       stops startup on unknown permission, API or rule
+    │   │   │   │   └── PartnerProperties.java       NEW       client-id source, permission switch, clients, api key secret, cache
     │   │   │   ├── security/                        NEW package
     │   │   │   │   ├── PartnerAuthFilter.java       NEW       reads client_id, sets the authentication
     │   │   │   │   ├── PartnerAuthenticationToken.java NEW
     │   │   │   │   ├── PartnerAuthEntryPoint.java   NEW       401 body
-    │   │   │   │   ├── PartnerContext.java          NEW       record: clientId, partnerCode, permissions, flows
+    │   │   │   │   ├── PartnerContext.java          NEW       record: clientId, partnerCode, permissions, rules
     │   │   │   │   ├── PartnerContextHolder.java    NEW       current partner of the request
     │   │   │   │   └── PartnerPermissionChecker.java NEW      @partnerPermission.has(...), can be switched off
     │   │   │   ├── service/
     │   │   │   │   ├── PartnerClientCacheService.java NEW     calls mdb, caches with Caffeine
     │   │   │   │   ├── PartnerCallbackService.java  NEW       sends callbacks
     │   │   │   │   └── claim/
-    │   │   │   │       ├── ClaimFlow.java           NEW       interface: one way to create a claim
-    │   │   │   │       ├── ClaimFlowRegistry.java   NEW       the claim flows by name
-    │   │   │   │       ├── StandardClaimFlow.java   NEW       flow of partners with no setting
-    │   │   │   │       └── WithDocumentClaimFlow.java NEW    EXAMPLE second flow
+    │   │   │   │       ├── ClaimRule.java           NEW       interface: one way to create a claim
+    │   │   │   │       ├── ClaimRuleRegistry.java   NEW       the claim rules by name
+    │   │   │   │       ├── StandardClaimRule.java   NEW       rule of partners with no setting
+    │   │   │   │       └── WithDocumentClaimRule.java NEW    EXAMPLE second rule
+    │   │   │   ├── rule/                            NEW package
+    │   │   │   │   ├── Rule.java                    NEW       ruleName(); STANDARD
+    │   │   │   │   ├── RuleApi.java                 NEW       API names used in rules, e.g. CLAIM
+    │   │   │   │   └── RuleRegistry.java            NEW       base: rule by name, checked at startup
     │   │   │   └── utilities/
     │   │   │       └── ApiKeyCipher.java            NEW       AES-GCM for api_key_enc
     │   │   ├── GlobalControllerExceptionHandler.java CHANGE   add the AccessDeniedException → 403 method
@@ -79,50 +79,69 @@ mclaim/
         ├── security/PartnerContextHolderTest.java
         ├── service/PartnerClientCacheServiceTest.java       cache, evict, 404 from mdb
         ├── service/PartnerCallbackServiceTest.java
-        ├── facade/ClaimFacadeTest.java                      flow from partner.flows, STANDARD by default
-        ├── flow/FlowConfigValidatorTest.java                unknown API or flow name stops startup
-        ├── properties/PartnerPropertiesFlowsBindingTest.java  "[...]" keys keep case and "_"
-        ├── service/claim/ClaimFlowRegistryTest.java         unknown flow fails; startup checks
+        ├── facade/ClaimFacadeTest.java                      rule from config, STANDARD by default
+        ├── properties/PartnerConfigValidatorTest.java       unknown permission, API or rule stops startup
+        ├── properties/PartnerPropertiesClientsBindingTest.java  "[...]" keys keep case and "_"
+        ├── service/claim/ClaimRuleRegistryTest.java         unknown rule fails; startup checks
         └── utilities/ApiKeyCipherTest.java
 ```
 
-Flow interfaces such as `ClaimFlow` sit in `service`, not `intf`, because `intf` is for Feign clients.
+Rule interfaces such as `ClaimRule` sit in `service`, not `intf`, because `intf` is for Feign clients.
+
+
+## Where partner settings live
+
+| What | Where | Why |
+|---|---|---|
+| Exists, `active` | mdb `partner_client` | Emergency switch: `PATCH active: false` gives 401 within `partner.cache.ttl`, no release |
+| api_key, callback URLs | mdb | api_key must be encrypted, never in a ConfigMap |
+| Permissions, rules | `partner.clients` in application.yml (K8s ConfigMap) | Changed only with a contract change: reviewed in git, checked at startup |
+
+```yaml
+partner:
+  clients:
+    "[aBcD1234clientIdOfPa]":
+      permissions: [claim:create, policy:read]
+    "[eFgH5678clientIdOfPb]":
+      permissions: [claim:create]
+      rules:
+        "[CLAIM]": WITH_DOCUMENT
+```
+
+- **permissions**: codes from `Permission`, one per API, named after what the API lets a partner do.
+- **rules**: `api → rule name`. An API not listed uses `STANDARD`, so list only the exceptions.
+- Keep the `"[...]"` on map keys: without them Spring drops `_` and other characters, and Auth0 client_ids are
+  mixed case.
+
+At startup, `PartnerConfigValidator` stops mclaim on a permission, API or rule name that has no code, listing every
+problem, so a typo fails the rollout instead of a partner's requests. It cannot check client_ids: a client_id that
+is in mdb but not here gets no permissions and `STANDARD` rules, so compare client_ids with mdb when reviewing.
+
+Permission decides **whether** a partner may call an API (403 otherwise); a rule decides **how** that API works for
+it. Never pick logic by permission.
 
 ## Adding a partner
 
-No code names a partner. Logic is picked by **flow**, set per partner and API in `partner.flows`
-(application.yml, from the K8s ConfigMap). Adding a partner is a reviewed change: data in mdb, flows in config.
+No code names a partner, and adding one is a reviewed change.
 
-1. Create the partner through mdb's CRUD:
+1. Create it in mdb:
 
    ```
    POST /api/v1/partner-clients
    {"clientId": "aBcD1234clientIdOfPc", "partnerCode": "PC", "apiKey": "...",
-    "permissions": ["claim:create"],
     "callbackUrls": {"CLAIM_STATUS": "https://pc.example.com/claim-status"}}
    ```
 
-2. Only if the partner does not use `STANDARD` for some API, add it to `partner.flows` and roll out mclaim:
+2. Add it to `partner.clients` with its permissions, and rules if it does not use `STANDARD` everywhere.
+   Roll out mclaim.
 
-   ```yaml
-   partner:
-     flows:
-       "[aBcD1234clientIdOfPc]":
-         "[CLAIM]": WITH_DOCUMENT
-   ```
+**The partner needs behaviour no rule has yet:** add a rule named after the behaviour, not the partner, e.g.
+`WithDocumentClaimRule implements ClaimRule` with `ruleName()` = `"WITH_DOCUMENT"`, and ship the code and the
+`partner.clients` entry in the same release. Other partners can use the rule later too.
 
-   Keep the `"[...]"`: without them Spring drops `_` and other characters from map keys.
-
-At startup, `FlowConfigValidator` stops mclaim if an API or flow name in `partner.flows` has no class, so a typo
-fails the rollout, not the partner's requests. It cannot check client_ids: a wrong one means that partner silently
-uses `STANDARD`, so compare them with mdb when reviewing.
-
-**The partner needs behaviour no flow has yet:** add a flow named after the behaviour, not the partner, e.g.
-`WithDocumentClaimFlow implements ClaimFlow` with `flowName()` = `"WITH_DOCUMENT"`, and put the code and the
-`partner.flows` entry in the same release. Other partners can use the flow later too.
-
-**A new API whose logic differs between partners:** add its name to `FlowApi`, an interface `XxxFlow extends Flow`,
-`XxxFlowRegistry extends FlowRegistry<XxxFlow>` (three lines, like `ClaimFlowRegistry`), and a `STANDARD` flow;
+**A new API:** add its permission to `Permission` and `@PreAuthorize` on the endpoint. If its logic differs
+between partners, also add its name to `RuleApi`, an interface `XxxRule extends Rule`,
+`XxxRuleRegistry extends RuleRegistry<XxxRule>` (three lines, like `ClaimRuleRegistry`) and a `STANDARD` rule;
 mclaim refuses to start without it.
 
 ## Getting the current partner
@@ -131,7 +150,7 @@ Methods do not take `clientId` or `PartnerContext` as a parameter. Inside a part
 controller:
 
 ```java
-PartnerContext partner = PartnerContextHolder.current();      // clientId, partnerCode, permissions
+PartnerContext partner = PartnerContextHolder.current();      // clientId, partnerCode, permissions, rules
 String clientId = PartnerContextHolder.currentClientId();
 ```
 
@@ -148,6 +167,6 @@ Endpoints use `@PreAuthorize("@partnerPermission.has('" + Permission.CLAIM_CREAT
 | Setting | Known, active partner | Unknown or inactive partner |
 |---|---|---|
 | `false` (application.yml for now) | Passes every API, with or without permissions | 401 |
-| `true` (the default in code) | Passes only APIs whose permission it has, 403 otherwise | 401 |
+| `true` (the default in code) | Passes only APIs whose permission it has in `partner.clients`, 403 otherwise | 401 |
 
-So the annotations can be added now; turn the check on once `partner_permission` is filled in.
+So the annotations can be added now; turn the check on once every partner has its permissions in `partner.clients`.

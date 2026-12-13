@@ -2,9 +2,9 @@ package com.example.mclaim.facade;
 
 import com.example.mclaim.domain.ClaimReqBO;
 import com.example.mclaim.domain.ClaimResBO;
-import com.example.mclaim.flow.FlowApi;
+import com.example.mclaim.rule.RuleApi;
 import com.example.mclaim.security.PartnerContextHolder;
-import com.example.mclaim.service.claim.ClaimFlowRegistry;
+import com.example.mclaim.service.claim.ClaimRuleRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -12,11 +12,11 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ClaimFacade {
 
-    private final ClaimFlowRegistry claimFlowRegistry;
+    private final ClaimRuleRegistry claimRuleRegistry;
 
-    /** The partner's CLAIM flow from partner.flows decides which logic runs. */
+    /** The partner's CLAIM rule from partner.clients[client_id].rules decides which logic runs. */
     public ClaimResBO createClaim(ClaimReqBO request) {
-        String flowName = PartnerContextHolder.current().flowFor(FlowApi.CLAIM);
-        return claimFlowRegistry.get(flowName).createClaim(request);
+        String ruleName = PartnerContextHolder.current().ruleFor(RuleApi.CLAIM);
+        return claimRuleRegistry.get(ruleName).createClaim(request);
     }
 }

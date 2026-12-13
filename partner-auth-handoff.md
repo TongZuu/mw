@@ -14,7 +14,7 @@ Context for implementing multi-partner support in microservice **mclaim** (Sprin
 - mclaim manages partners itself by **client_id** because:
   - Some business flows have a **callback URL** that differs per partner.
   - API paths and behavior differ slightly per partner.
-- Roles are **not** managed in Auth0. mclaim keeps its own table of client → permissions.
+- Roles are **not** managed in Auth0. mclaim keeps its own client → permissions mapping (in its config).
 
 ## Project layout
 
@@ -40,10 +40,12 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 
 ## Decisions
 
-1. **Authorization lives in mclaim, the data lives in mdb.** Tables in mdb map client_id → partner_code, api_key,
-   callback URLs and permissions. mclaim reads them through mdb and enforces them.
+1. **Authorization lives in mclaim.** What changes without a release lives in mdb: whether a partner exists and is
+   active (the emergency switch), its api_key and callback URLs. What changes only with a contract change lives in
+   mclaim's config (`partner.clients`, from the K8s ConfigMap): its permissions and rules. See `mclaim/README.md`.
 2. **Permissions are codes** (e.g. `claim:create`, `policy:read`), not URL patterns in the DB.
-   Endpoints are guarded with `@PreAuthorize("hasAuthority('...')")`.
+   One per API. Endpoints are guarded with `@PreAuthorize("@partnerPermission.has('...')")`, which
+   `partner.permission-check-enabled` can switch off.
 3. **No `oauth2ResourceServer`.** A custom `OncePerRequestFilter` reads the client_id from the forwarded request,
    loads the partner from mdb (cached in mclaim), and sets a `PartnerAuthenticationToken` in the `SecurityContext`.
 4. **Client_id source** is a setting, `partner.client-id-source`, and only that one source is read:
@@ -52,13 +54,13 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 
    There is no fallback from one to the other. With a fallback, if the sidecar forwards the JWT but does not
    strip `X-Client-Id`, a caller could set that header and pass as another partner.
-5. **One shared controller per API; logic chosen by flow, not by partner name.** Flow classes are named after
-   what they do (`StandardClaimFlow`, `WithDocumentClaimFlow`). `partner.flows` in mclaim's application.yml
-   (from the K8s ConfigMap) says which flow each partner uses per API; a partner or API not listed uses
-   `STANDARD`. Config, not a table: adding a partner is a big change anyway, so it goes through review and a
-   rollout, and mclaim checks at startup that every API and flow name in it has a class. No code names a partner.
+5. **One shared controller per API; logic chosen by rule, not by partner name.** Rule classes are named after
+   what they do (`StandardClaimRule`, `WithDocumentClaimRule`). `partner.clients[client_id].rules` in mclaim's config
+   says which rule each partner uses per API; an API not listed uses `STANDARD`. Config, not a table: adding a
+   partner is a big change anyway, so it goes through review and a rollout, and mclaim checks at startup that
+   every permission, API and rule name in it has code. No code names a partner.
 6. **Callbacks** use a Feign client with a dynamic base URL (`URI` as the first method parameter).
-   The URL and api_key come from mdb. If PA and PB payloads differ a lot, the callback call moves into each partner's service.
+   The URL and api_key come from mdb. If payloads differ a lot between partners, the callback call moves into the rules.
 
 ## Security preconditions (must hold, since mclaim trusts forwarded identity)
 
@@ -68,22 +70,21 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 
 ## Schema
 
-Full DDL: `mdb/.database/partner_client.sql`. Four tables:
+Full DDL: `mdb/.database/partner_client.sql`. Two tables:
 
-- `permission` (code, description): master list of permission codes.
 - `partner_client` (client_id, partner_code, api_key_enc, active). partner_code is a label for logs only.
 - `partner_callback` (client_id, business_type, callback_url).
-- `partner_permission` (client_id, permission → `permission.code`).
 
-All of them are managed through mdb's CRUD API (see `mdb/README.md`). mdb encrypts the api_key on save;
+Both are managed through mdb's CRUD API (see `mdb/README.md`). mdb encrypts the api_key on save;
 mclaim decrypts it for callbacks. Both use the same `partner.api-key-secret`.
 
-Add `role` / `role_permission` later only if the number of partners makes per-client permissions hard to manage.
+Permissions and rules are not in the database: see decision 1.
 
 ## Code skeleton
 
-An early sketch. The current code is in `mclaim/` and differs: no PartnerCode enum, flows instead of
-per-partner services, PartnerContextHolder instead of a partner parameter, and @partnerPermission.has(...).
+An early sketch. The current code is in `mclaim/` and differs: no PartnerCode enum, rules instead of
+per-partner services, permissions from config, PartnerContextHolder instead of a partner parameter, and
+@partnerPermission.has(...).
 
 ```java
 public record PartnerContext(String clientId, PartnerCode partnerCode,
@@ -224,4 +225,4 @@ public interface PartnerCallbackClient {
 - [x] api_key is decrypted in mclaim (`ApiKeyCipher`, AES-256-GCM, key from `partner.api-key-secret`).
       mdb only stores and returns the encrypted value. Swap the class if Jasypt or Vault is chosen instead.
 - [ ] Check that nothing calls mclaim directly (not through the sidecar) before setting `server.address: 127.0.0.1`.
-- [x] Tests: filter sets the right authorities, 401 for unknown/inactive, 403 for a missing permission, each partner gets the flow set in partner.flows (STANDARD when none), unknown names stop startup.
+- [x] Tests: filter sets the right authorities, 401 for unknown/inactive, 403 for a missing permission, each partner gets the rule set in partner.clients (STANDARD when none), unknown names stop startup.

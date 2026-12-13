@@ -4,9 +4,9 @@ import com.example.mclaim.domain.ClaimReqBO;
 import com.example.mclaim.domain.ClaimResBO;
 import com.example.mclaim.security.PartnerAuthenticationToken;
 import com.example.mclaim.security.PartnerContext;
-import com.example.mclaim.service.claim.ClaimFlowRegistry;
-import com.example.mclaim.service.claim.StandardClaimFlow;
-import com.example.mclaim.service.claim.WithDocumentClaimFlow;
+import com.example.mclaim.service.claim.ClaimRuleRegistry;
+import com.example.mclaim.service.claim.StandardClaimRule;
+import com.example.mclaim.service.claim.WithDocumentClaimRule;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -24,8 +24,8 @@ import static org.mockito.Mockito.verify;
 
 class ClaimFacadeTest {
 
-    private final StandardClaimFlow standard = mock(StandardClaimFlow.class);
-    private final WithDocumentClaimFlow withDocument = mock(WithDocumentClaimFlow.class);
+    private final StandardClaimRule standard = mock(StandardClaimRule.class);
+    private final WithDocumentClaimRule withDocument = mock(WithDocumentClaimRule.class);
     private final ClaimReqBO request = new ClaimReqBO();
     private ClaimFacade facade;
 
@@ -35,7 +35,7 @@ class ClaimFacadeTest {
     }
 
     @Test
-    void partnerWithoutFlowSettingUsesStandard() {
+    void partnerWithoutRuleSettingUsesStandard() {
         givenRequestFrom(Map.of());
         given(standard.createClaim(any())).willReturn(ClaimResBO.builder().status("STANDARD").build());
 
@@ -44,7 +44,7 @@ class ClaimFacadeTest {
     }
 
     @Test
-    void partnerWithFlowSettingUsesThatFlow() {
+    void partnerWithRuleSettingUsesThatRule() {
         givenRequestFrom(Map.of("CLAIM", "WITH_DOCUMENT"));
         given(withDocument.createClaim(any())).willReturn(ClaimResBO.builder().status("WITH_DOCUMENT").build());
 
@@ -53,18 +53,18 @@ class ClaimFacadeTest {
     }
 
     @Test
-    void flowOfAnotherApiDoesNotChangeClaim() {
+    void ruleOfAnotherApiDoesNotChangeClaim() {
         givenRequestFrom(Map.of("POLICY", "WITH_DOCUMENT"));
         given(standard.createClaim(any())).willReturn(ClaimResBO.builder().status("STANDARD").build());
 
         assertThat(facade.createClaim(request).getStatus()).isEqualTo("STANDARD");
     }
 
-    private void givenRequestFrom(Map<String, String> flows) {
-        given(standard.flowName()).willReturn("STANDARD");
-        given(withDocument.flowName()).willReturn("WITH_DOCUMENT");
-        facade = new ClaimFacade(new ClaimFlowRegistry(List.of(standard, withDocument)));
-        PartnerContext partner = new PartnerContext("client-new", "NEW", Set.of(), flows);
+    private void givenRequestFrom(Map<String, String> rules) {
+        given(standard.ruleName()).willReturn("STANDARD");
+        given(withDocument.ruleName()).willReturn("WITH_DOCUMENT");
+        facade = new ClaimFacade(new ClaimRuleRegistry(List.of(standard, withDocument)));
+        PartnerContext partner = new PartnerContext("client-new", "NEW", Set.of(), rules);
         SecurityContextHolder.getContext().setAuthentication(new PartnerAuthenticationToken(partner, List.of()));
     }
 }
