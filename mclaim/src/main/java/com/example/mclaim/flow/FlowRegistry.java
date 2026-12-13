@@ -32,8 +32,18 @@ public abstract class FlowRegistry<T extends Flow> {
         }
     }
 
+    /** The API these flows belong to, as used in partner.flows, e.g. CLAIM. */
+    public String api() {
+        return api;
+    }
+
+    public boolean has(String flowName) {
+        return flows.containsKey(flowName);
+    }
+
     /**
-     * Throws FlowNotFoundException when no flow has this name, e.g. a typo in partner_flow.
+     * Throws FlowNotFoundException when no flow has this name. FlowConfigValidator checks partner.flows
+     * at startup, so this happens only if that check is bypassed.
      * It never falls back to STANDARD: running the wrong logic for a partner is worse than failing.
      */
     public T get(String flowName) {

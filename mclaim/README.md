@@ -35,12 +35,13 @@ mclaim/
     │   │   │   │   ├── ClaimReqBO.java              STAND-IN  existing API models
     │   │   │   │   └── ClaimResBO.java              STAND-IN
     │   │   │   ├── error/
-    │   │   │   │   └── FlowNotFoundException.java   NEW       partner_flow names a flow with no class
+    │   │   │   │   └── FlowNotFoundException.java   NEW       flow name with no class (startup check stops it first)
     │   │   │   ├── facade/
     │   │   │   │   └── ClaimFacade.java             NEW       picks the partner's CLAIM flow
     │   │   │   ├── flow/                            NEW package
     │   │   │   │   ├── Flow.java                    NEW       flowName(); STANDARD
-    │   │   │   │   ├── FlowApi.java                 NEW       API names in partner_flow, e.g. CLAIM
+    │   │   │   │   ├── FlowApi.java                 NEW       API names in partner.flows, e.g. CLAIM
+    │   │   │   │   ├── FlowConfigValidator.java     NEW       stops startup on unknown API or flow name
     │   │   │   │   └── FlowRegistry.java            NEW       base: flow by name, checked at startup
     │   │   │   ├── intf/
     │   │   │   │   ├── MdbPartnerClient.java        NEW       Feign: get a partner from mdb
@@ -49,7 +50,7 @@ mclaim/
     │   │   │   │       ├── PartnerClientResBO.java  NEW       partner as mdb returns it
     │   │   │   │       └── CallbackReqBO.java       NEW       callback payload (example fields)
     │   │   │   ├── properties/
-    │   │   │   │   └── PartnerProperties.java       NEW       client-id source, api key secret, cache
+    │   │   │   │   └── PartnerProperties.java       NEW       client-id source, permission switch, flows, api key secret, cache
     │   │   │   ├── security/                        NEW package
     │   │   │   │   ├── PartnerAuthFilter.java       NEW       reads client_id, sets the authentication
     │   │   │   │   ├── PartnerAuthenticationToken.java NEW
@@ -78,7 +79,9 @@ mclaim/
         ├── security/PartnerContextHolderTest.java
         ├── service/PartnerClientCacheServiceTest.java       cache, evict, 404 from mdb
         ├── service/PartnerCallbackServiceTest.java
-        ├── facade/ClaimFacadeTest.java                      flow from partner_flow, STANDARD by default
+        ├── facade/ClaimFacadeTest.java                      flow from partner.flows, STANDARD by default
+        ├── flow/FlowConfigValidatorTest.java                unknown API or flow name stops startup
+        ├── properties/PartnerPropertiesFlowsBindingTest.java  "[...]" keys keep case and "_"
         ├── service/claim/ClaimFlowRegistryTest.java         unknown flow fails; startup checks
         └── utilities/ApiKeyCipherTest.java
 ```
@@ -87,27 +90,36 @@ Flow interfaces such as `ClaimFlow` sit in `service`, not `intf`, because `intf`
 
 ## Adding a partner
 
-No code names a partner. Logic is picked by **flow**, set per partner and API in mdb's `partner_flow`.
+No code names a partner. Logic is picked by **flow**, set per partner and API in `partner.flows`
+(application.yml, from the K8s ConfigMap). Adding a partner is a reviewed change: data in mdb, flows in config.
 
-**The partner fits flows that exist (no code change):** create it through mdb's CRUD.
+1. Create the partner through mdb's CRUD:
 
-```
-POST /api/v1/partner-clients
-{"clientId": "client-pc", "partnerCode": "PC", "apiKey": "...",
- "permissions": ["claim:create"],
- "callbackUrls": {"CLAIM_STATUS": "https://pc.example.com/claim-status"},
- "flows": {"CLAIM": "WITH_DOCUMENT"}}
-```
+   ```
+   POST /api/v1/partner-clients
+   {"clientId": "aBcD1234clientIdOfPc", "partnerCode": "PC", "apiKey": "...",
+    "permissions": ["claim:create"],
+    "callbackUrls": {"CLAIM_STATUS": "https://pc.example.com/claim-status"}}
+   ```
 
-Leave an API out of `flows` and the partner uses `STANDARD` for it. mclaim sees the new partner within
-`partner.cache.ttl`.
+2. Only if the partner does not use `STANDARD` for some API, add it to `partner.flows` and roll out mclaim:
 
-**The partner needs behaviour no flow has yet:**
+   ```yaml
+   partner:
+     flows:
+       "[aBcD1234clientIdOfPc]":
+         "[CLAIM]": WITH_DOCUMENT
+   ```
 
-1. Add a flow named after the behaviour, not the partner, e.g. `WithDocumentClaimFlow implements ClaimFlow`,
-   `flowName()` = `"WITH_DOCUMENT"`. Other partners can use it later too.
-2. Deploy mclaim, then set the partner's `flows` to that name. In that order: a name with no class fails the
-   partner's requests with `FlowNotFoundException`.
+   Keep the `"[...]"`: without them Spring drops `_` and other characters from map keys.
+
+At startup, `FlowConfigValidator` stops mclaim if an API or flow name in `partner.flows` has no class, so a typo
+fails the rollout, not the partner's requests. It cannot check client_ids: a wrong one means that partner silently
+uses `STANDARD`, so compare them with mdb when reviewing.
+
+**The partner needs behaviour no flow has yet:** add a flow named after the behaviour, not the partner, e.g.
+`WithDocumentClaimFlow implements ClaimFlow` with `flowName()` = `"WITH_DOCUMENT"`, and put the code and the
+`partner.flows` entry in the same release. Other partners can use the flow later too.
 
 **A new API whose logic differs between partners:** add its name to `FlowApi`, an interface `XxxFlow extends Flow`,
 `XxxFlowRegistry extends FlowRegistry<XxxFlow>` (three lines, like `ClaimFlowRegistry`), and a `STANDARD` flow;

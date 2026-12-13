@@ -5,7 +5,7 @@ import com.example.mclaim.domain.ClaimResBO;
 import com.example.mclaim.flow.Flow;
 import org.springframework.stereotype.Service;
 
-/** The claim flow of every partner that has no CLAIM row in partner_flow. */
+/** The claim flow of every partner that has no CLAIM entry in partner.flows. */
 @Service
 public class StandardClaimFlow implements ClaimFlow {
 

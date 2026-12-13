@@ -21,15 +21,6 @@ CREATE TABLE partner_callback (
   PRIMARY KEY (client_id, business_type)
 );
 
--- Which business-logic flow a partner uses for an API. No row for an API = the STANDARD flow.
--- Flow names are the names of mclaim's flow classes (e.g. 'STANDARD', 'WITH_DOCUMENT'), not partner names.
-CREATE TABLE partner_flow (
-  client_id     VARCHAR(100) NOT NULL REFERENCES partner_client (client_id),
-  api           VARCHAR(50)  NOT NULL,      -- e.g. 'CLAIM'; must match mclaim's FlowApi constants
-  flow          VARCHAR(50)  NOT NULL,      -- e.g. 'WITH_DOCUMENT'
-  PRIMARY KEY (client_id, api)
-);
-
 CREATE TABLE partner_permission (
   client_id     VARCHAR(100) NOT NULL REFERENCES partner_client (client_id),
   permission    VARCHAR(100) NOT NULL REFERENCES permission (code),

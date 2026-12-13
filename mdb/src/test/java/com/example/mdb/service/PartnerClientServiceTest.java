@@ -80,30 +80,6 @@ class PartnerClientServiceTest {
     }
 
     @Test
-    void createRefusesBlankFlow() {
-        PartnerClientBO input = input("client-pa", "PA", null, null, null);
-        input.setFlows(Map.of("CLAIM", " "));
-
-        assertThatThrownBy(() -> service.createPartnerClient(input))
-                .isInstanceOf(ResultException.class)
-                .hasMessageContaining("CLAIM");
-    }
-
-    @Test
-    void updateReplacesFlows() throws Exception {
-        PartnerClientDO stored = storedPartner();
-        stored.getFlows().put("CLAIM", "WITH_DOCUMENT");
-        given(partnerClientRepository.findWithDetailsByClientId("client-pa")).willReturn(Optional.of(stored));
-        PartnerClientBO change = new PartnerClientBO();
-        change.setClientId("client-pa");
-        change.setFlows(Map.of("POLICY", "FAST"));
-
-        PartnerClientBO updated = service.updatePartnerClient(change);
-
-        assertThat(updated.getFlows()).containsExactly(Map.entry("POLICY", "FAST"));
-    }
-
-    @Test
     void updateChangesOnlyFieldsThatAreSent() throws Exception {
         PartnerClientDO stored = storedPartner();
         given(partnerClientRepository.findWithDetailsByClientId("client-pa")).willReturn(Optional.of(stored));

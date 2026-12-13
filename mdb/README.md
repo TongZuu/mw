@@ -13,7 +13,7 @@ Design and package meanings: `../partner-auth-handoff.md`.
 mdb/
 ├── pom.xml                                     STAND-IN
 ├── .database/
-│   └── partner_client.sql                      NEW   DDL for permission, partner_client, partner_callback, partner_flow,
+│   └── partner_client.sql                      NEW   DDL for permission, partner_client, partner_callback,
 │                                                     partner_permission + the permission codes
 └── src/
     ├── main/java/com/example/
@@ -62,8 +62,8 @@ All internal (inside the cluster), not for partners. REST paths and methods; eve
 |---|---|---|
 | `GET /api/v1/partner-clients` | | All partners |
 | `GET /api/v1/partner-clients/{clientId}` | | One partner. Also mclaim's lookup |
-| `POST /api/v1/partner-clients` | `{clientId, partnerCode, apiKey, active, permissions, callbackUrls, flows}` | Create. `active` defaults to true |
-| `PATCH /api/v1/partner-clients/{clientId}` | any of `{partnerCode, apiKey, active, permissions, callbackUrls, flows}` | Only fields sent change. `permissions`, `callbackUrls` and `flows` replace the whole set |
+| `POST /api/v1/partner-clients` | `{clientId, partnerCode, apiKey, active, permissions, callbackUrls}` | Create. `active` defaults to true |
+| `PATCH /api/v1/partner-clients/{clientId}` | any of `{partnerCode, apiKey, active, permissions, callbackUrls}` | Only fields sent change. `permissions` and `callbackUrls` replace the whole set |
 | `DELETE /api/v1/partner-clients/{clientId}` | | Deletes the partner and its rows. To stop a partner, prefer PATCH with `active: false` |
 | `GET /api/v1/permissions` | | All permission codes |
 | `GET /api/v1/permissions/{code}` | | One code, e.g. `/api/v1/permissions/claim:create` |

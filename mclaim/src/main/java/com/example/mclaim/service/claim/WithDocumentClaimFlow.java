@@ -6,8 +6,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * EXAMPLE of a second flow, named after its behaviour: a claim that also needs documents.
- * Rename or replace it with the real difference. A partner uses it through a partner_flow row
- * (api = CLAIM, flow = WITH_DOCUMENT).
+ * Rename or replace it with the real difference. A partner uses it through partner.flows
+ * (CLAIM: WITH_DOCUMENT under its client_id).
  */
 @Service
 public class WithDocumentClaimFlow implements ClaimFlow {

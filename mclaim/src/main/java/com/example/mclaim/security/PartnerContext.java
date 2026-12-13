@@ -9,7 +9,7 @@ import java.util.Set;
  * The partner making the current request. Only active partners get one.
  *
  * @param partnerCode a label from mdb, for logs only: no code decides anything by it
- * @param flows       api → flow name, from mdb's partner_flow
+ * @param flows       api → flow name, from partner.flows in application.yml
  */
 public record PartnerContext(String clientId, String partnerCode, Set<String> permissions, Map<String, String> flows) {
 
@@ -18,7 +18,7 @@ public record PartnerContext(String clientId, String partnerCode, Set<String> pe
         flows = flows == null ? Map.of() : Map.copyOf(flows);
     }
 
-    /** The flow this partner uses for an API: the one set in mdb, or STANDARD when none is set. */
+    /** The flow this partner uses for an API: the one in partner.flows, or STANDARD when none is set. */
     public String flowFor(String api) {
         return flows.getOrDefault(api, Flow.STANDARD);
     }

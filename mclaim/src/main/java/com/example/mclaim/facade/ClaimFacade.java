@@ -14,7 +14,7 @@ public class ClaimFacade {
 
     private final ClaimFlowRegistry claimFlowRegistry;
 
-    /** The partner's CLAIM flow from mdb's partner_flow decides which logic runs. */
+    /** The partner's CLAIM flow from partner.flows decides which logic runs. */
     public ClaimResBO createClaim(ClaimReqBO request) {
         String flowName = PartnerContextHolder.current().flowFor(FlowApi.CLAIM);
         return claimFlowRegistry.get(flowName).createClaim(request);

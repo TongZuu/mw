@@ -24,6 +24,4 @@ public class PartnerClientResBO {
     private Set<String> permissions;
     /** business_type → callback_url */
     private Map<String, String> callbackUrls;
-    /** api → flow name; an API that is not here uses the STANDARD flow */
-    private Map<String, String> flows;
 }

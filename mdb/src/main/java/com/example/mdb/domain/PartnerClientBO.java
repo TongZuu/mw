@@ -41,9 +41,6 @@ public class PartnerClientBO extends AbstractBO<PartnerClientDO> {
     /** business_type → callback_url */
     private Map<String, String> callbackUrls;
 
-    /** api → flow name, e.g. {"CLAIM": "WITH_DOCUMENT"}. An API that is not here uses the STANDARD flow. */
-    private Map<String, String> flows;
-
     @Override
     public void populateFromDO(PartnerClientDO baseDO) {
         super.populateFromDO(baseDO);
@@ -54,6 +51,5 @@ public class PartnerClientBO extends AbstractBO<PartnerClientDO> {
         // Copy into plain collections: the DO holds Hibernate collections that only work inside the transaction.
         this.setPermissions(new HashSet<>(baseDO.getPermissions()));
         this.setCallbackUrls(new HashMap<>(baseDO.getCallbackUrls()));
-        this.setFlows(new HashMap<>(baseDO.getFlows()));
     }
 }

@@ -60,14 +60,6 @@ public class PartnerClientDO extends BaseDO {
     @Column(name = "callback_url", nullable = false, length = 500)
     private Map<String, String> callbackUrls = new HashMap<>();
 
-    /** api → flow name. An API that is not here uses the STANDARD flow. */
-    @Builder.Default
-    @ElementCollection
-    @CollectionTable(name = "partner_flow", joinColumns = @JoinColumn(name = "client_id"))
-    @MapKeyColumn(name = "api", length = 50)
-    @Column(name = "flow", nullable = false, length = 50)
-    private Map<String, String> flows = new HashMap<>();
-
     /** Check what other DOs return here (class name or table name) and do the same. */
     @Override
     public String getObjectName() {

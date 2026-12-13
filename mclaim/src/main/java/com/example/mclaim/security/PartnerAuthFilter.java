@@ -20,6 +20,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.text.ParseException;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -42,6 +43,8 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
 
     private final PartnerClientCacheService partnerClientCacheService;
     private final ClientIdSource clientIdSource;
+    /** client_id → (api → flow name), from partner.flows in application.yml */
+    private final Map<String, Map<String, String>> flowsByClientId;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
@@ -50,7 +53,7 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
             resolveClientId(request)
                     .flatMap(partnerClientCacheService::find)
                     .filter(PartnerClientResBO::isActive)
-                    .map(PartnerAuthFilter::toPartnerContext)
+                    .map(this::toPartnerContext)
                     .ifPresent(PartnerAuthFilter::authenticate);
             filterChain.doFilter(request, response);
         } finally {
@@ -82,9 +85,9 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
         }
     }
 
-    private static PartnerContext toPartnerContext(PartnerClientResBO partner) {
+    private PartnerContext toPartnerContext(PartnerClientResBO partner) {
         return new PartnerContext(partner.getClientId(), partner.getPartnerCode(),
-                partner.getPermissions(), partner.getFlows());
+                partner.getPermissions(), flowsByClientId.get(partner.getClientId()));
     }
 
     private static void authenticate(PartnerContext partner) {

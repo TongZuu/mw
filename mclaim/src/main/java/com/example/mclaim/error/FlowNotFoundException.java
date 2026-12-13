@@ -1,9 +1,9 @@
 package com.example.mclaim.error;
 
-/** partner_flow names a flow that mclaim has no class for: fix the data in mdb, or deploy the flow first. */
+/** partner.flows names a flow that mclaim has no class for. FlowConfigValidator normally stops this at startup. */
 public class FlowNotFoundException extends RuntimeException {
 
     public FlowNotFoundException(String api, String flowName) {
-        super("No " + api + " flow named " + flowName + ": check partner_flow in mdb");
+        super("No " + api + " flow named " + flowName + ": check partner.flows in application.yml");
     }
 }

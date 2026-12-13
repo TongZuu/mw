@@ -83,6 +83,9 @@ class PartnerAuthFilterTest {
         run(ClientIdSource.HEADER, requestWithHeader("client-pz"));
 
         assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("client-pz");
+        PartnerContext partner = ((PartnerAuthenticationToken) SecurityContextHolder.getContext().getAuthentication())
+                .getPartner();
+        assertThat(partner.flowFor("CLAIM")).as("not in partner.flows").isEqualTo("STANDARD");
     }
 
     @Test
@@ -120,7 +123,8 @@ class PartnerAuthFilterTest {
 
     private void run(ClientIdSource source, MockHttpServletRequest request) throws Exception {
         MockFilterChain chain = new MockFilterChain();
-        new PartnerAuthFilter(cacheService, source).doFilter(request, new MockHttpServletResponse(), chain);
+        new PartnerAuthFilter(cacheService, source, Map.of("client-pa", Map.of("CLAIM", "WITH_DOCUMENT")))
+                .doFilter(request, new MockHttpServletResponse(), chain);
         assertThat(chain.getRequest()).as("the filter always continues the chain").isNotNull();
     }
 
@@ -136,7 +140,6 @@ class PartnerAuthFilterTest {
                 .partnerCode(partnerCode)
                 .active(active)
                 .permissions(Set.of("claim:create", "policy:read"))
-                .flows(Map.of("CLAIM", "WITH_DOCUMENT"))
                 .build();
     }
 

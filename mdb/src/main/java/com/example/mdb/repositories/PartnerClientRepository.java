@@ -11,11 +11,11 @@ import java.util.Optional;
 public interface PartnerClientRepository extends JpaRepository<PartnerClientDO, String> {
 
     /** Loads the partner with its permissions and callback URLs in one query. */
-    @EntityGraph(attributePaths = {"permissions", "callbackUrls", "flows"})
+    @EntityGraph(attributePaths = {"permissions", "callbackUrls"})
     Optional<PartnerClientDO> findWithDetailsByClientId(String clientId);
 
     /** All partners with their permissions and callback URLs, without one extra query per partner. */
-    @EntityGraph(attributePaths = {"permissions", "callbackUrls", "flows"})
+    @EntityGraph(attributePaths = {"permissions", "callbackUrls"})
     @Query("SELECT c FROM PartnerClientDO c ORDER BY c.clientId")
     List<PartnerClientDO> findAllWithDetails();
 }
