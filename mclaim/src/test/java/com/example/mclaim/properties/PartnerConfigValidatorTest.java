@@ -58,6 +58,23 @@ class PartnerConfigValidatorTest {
     }
 
     @Test
+    void acceptsDefaultClientIdThatIsConfigured() {
+        PartnerProperties properties = properties(Map.of("pa-legacy", client(Set.of("claim:create"), Map.of())));
+        properties.setDefaultClientId("pa-legacy");
+
+        assertThatCode(() -> new PartnerConfigValidator(properties, registries)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void refusesDefaultClientIdThatIsNotConfigured() {
+        PartnerProperties properties = properties(Map.of("client-pb", client(Set.of("claim:create"), Map.of())));
+        properties.setDefaultClientId("pa-legacy");
+
+        assertThatThrownBy(() -> new PartnerConfigValidator(properties, registries))
+                .hasMessageContaining("partner.default-client-id: pa-legacy is not in partner.clients");
+    }
+
+    @Test
     void listsEveryProblemAtOnce() {
         assertThatThrownBy(() -> new PartnerConfigValidator(properties(Map.of(
                 "client-pb", client(Set.of("claim:creat"), Map.of("CLAIM", "TYPO")))), registries))

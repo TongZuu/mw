@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** The whole chain with the permission check on: filter → 401 entry point → @PreAuthorize → 403 handler → controller. */
 @WebMvcTest(controllers = ClaimController.class, properties = {
         "partner.permission-check-enabled=true",
+        "partner.default-client-id=",
         "partner.clients[client-pa].permissions=policy:read",
         "partner.clients[client-pb].permissions=claim:create"
 })

@@ -22,6 +22,13 @@ public class PartnerProperties {
     private ClientIdSource clientIdSource = ClientIdSource.HEADER;
 
     /**
+     * The partner of requests that carry no client_id, for a partner that called mclaim before client_ids
+     * existed. Must be a client_id in mdb (a placeholder until the partner sends its real one) and in
+     * partner.clients. Empty: a request with no client_id gets 401. Remove it once that partner sends its own.
+     */
+    private String defaultClientId;
+
+    /**
      * When false, every @PreAuthorize("@partnerPermission.has(...)") passes, so any known, active partner
      * can call every API. The partner must still exist in mdb and be active (401 otherwise).
      * True by default, so a missing setting never opens the APIs by accident.

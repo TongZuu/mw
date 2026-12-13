@@ -54,6 +54,11 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 
    There is no fallback from one to the other. With a fallback, if the sidecar forwards the JWT but does not
    strip `X-Client-Id`, a caller could set that header and pass as another partner.
+
+   **Requests with no client_id** are the partner in `partner.default-client-id`, if set. This exists for PA,
+   which called mclaim before client_ids existed and sends none until its side is built; it uses a placeholder
+   client_id (`pa-legacy`) in mdb and config. A client_id that is sent but unknown still gets 401. Remove the
+   setting once PA sends its real client_id (steps in `mclaim/README.md`).
 5. **One shared controller per API; logic chosen by rule, not by partner name.** Rule classes are named after
    what they do (`StandardClaimRule`, `WithDocumentClaimRule`). `partner.clients[client_id].rules` in mclaim's config
    says which rule each partner uses per API; an API not listed uses `STANDARD`. Config, not a table: adding a

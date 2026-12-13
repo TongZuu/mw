@@ -40,6 +40,15 @@ public class PartnerConfigValidator {
             });
         });
 
+        String defaultClientId = partnerProperties.getDefaultClientId();
+        if (defaultClientId != null && !defaultClientId.isBlank()) {
+            if (!partnerProperties.getClients().containsKey(defaultClientId.trim())) {
+                problems.add("partner.default-client-id: " + defaultClientId + " is not in partner.clients");
+            }
+            log.warn("partner.default-client-id is {}: every request with no client_id is that partner. "
+                    + "Remove it once that partner sends its own client_id.", defaultClientId);
+        }
+
         if (!problems.isEmpty()) {
             throw new IllegalStateException("Invalid partner.clients:\n  " + String.join("\n  ", problems));
         }

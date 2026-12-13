@@ -12,6 +12,11 @@ mdb:
 partner:
   # HEADER: X-Client-Id set by the sidecar. BEARER_JWT: azp claim of the forwarded JWT.
   client-id-source: HEADER
+  # The partner of requests that carry no client_id: PA, which called mclaim before client_ids existed.
+  # "pa-legacy" is a placeholder client_id: create PA in mdb with it and list it under clients below.
+  # A client_id that is sent but unknown still gets 401. Once PA sends its real client_id, move PA to that
+  # id in mdb and clients, and remove this line: a request with no client_id then gets 401.
+  default-client-id: pa-legacy
   # false for now: no permissions are set up yet, so any known, active partner can call every API.
   # Set to true once every partner has its permissions below. Unknown or inactive partners get 401 either way.
   permission-check-enabled: false
@@ -21,9 +26,9 @@ partner:
   #   rules: api -> rule name. An API not listed uses STANDARD, so list only the exceptions.
   # Keep the "[brackets]" on map keys: without them Spring drops "_" and other characters, and Auth0
   # client_ids are mixed case. mclaim refuses to start on an unknown permission, API or rule name.
-  clients: {}
-  #  "[aBcD1234clientIdOfPa]":
-  #    permissions: [claim:create, policy:read]
+  clients:
+    "[pa-legacy]":
+      permissions: [claim:create, policy:read]
   #  "[eFgH5678clientIdOfPb]":
   #    permissions: [claim:create]
   #    rules:

@@ -27,7 +27,8 @@ import java.util.Optional;
 
 /**
  * Identifies the partner from the request the sidecar forwards and sets a PartnerAuthenticationToken.
- * When the client_id is missing, unknown or inactive, it sets nothing and Spring Security answers 401.
+ * When the client_id is unknown or inactive, it sets nothing and Spring Security answers 401. When it is
+ * missing, the request is the partner in partner.default-client-id if that is set, and 401 otherwise.
  *
  * <p>Not a @Component on purpose: SecurityConfig creates it, so Spring Boot does not also register it
  * as a plain servlet filter.
@@ -48,12 +49,15 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
     private final ClientIdSource clientIdSource;
     /** client_id → permissions and rules, from partner.clients in application.yml */
     private final Map<String, PartnerProperties.Client> clients;
+    /** partner.default-client-id: the partner of requests that carry no client_id. Null or blank = none. */
+    private final String defaultClientId;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         try {
             resolveClientId(request)
+                    .or(this::defaultClientId)
                     .flatMap(partnerClientCacheService::find)
                     .filter(PartnerClientResBO::isActive)
                     .map(this::toPartnerContext)
@@ -71,6 +75,15 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
             case BEARER_JWT -> clientIdFromBearerToken(request.getHeader(HttpHeaders.AUTHORIZATION));
         };
         return Optional.ofNullable(clientId).map(String::trim).filter(value -> !value.isEmpty());
+    }
+
+    /** Only for requests with no client_id. A client_id that is sent but unknown still gets 401. */
+    private Optional<String> defaultClientId() {
+        if (defaultClientId == null || defaultClientId.isBlank()) {
+            return Optional.empty();
+        }
+        log.debug("No client_id in the request: using partner.default-client-id {}", defaultClientId);
+        return Optional.of(defaultClientId.trim());
     }
 
     /** Reads azp without checking the signature: the sidecar has already validated this token with Auth0. */

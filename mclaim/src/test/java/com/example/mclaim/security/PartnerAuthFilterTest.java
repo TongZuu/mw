@@ -60,6 +60,58 @@ class PartnerAuthFilterTest {
     }
 
     @Test
+    void usesDefaultClientIdWhenRequestHasNone() throws Exception {
+        given(cacheService.find("client-pa")).willReturn(Optional.of(partner("client-pa", "PA", true)));
+
+        run(ClientIdSource.HEADER, new MockHttpServletRequest(), "client-pa");
+
+        PartnerContext partner = ((PartnerAuthenticationToken) SecurityContextHolder.getContext().getAuthentication())
+                .getPartner();
+        assertThat(partner.clientId()).isEqualTo("client-pa");
+        assertThat(partner.permissions()).containsExactlyInAnyOrder("claim:create", "policy:read");
+        assertThat(partner.ruleFor("CLAIM")).isEqualTo("WITH_DOCUMENT");
+    }
+
+    @Test
+    void usesDefaultClientIdForJwtWithoutAzp() throws Exception {
+        given(cacheService.find("client-pa")).willReturn(Optional.of(partner("client-pa", "PA", true)));
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + new PlainJWT(new JWTClaimsSet.Builder().build()).serialize());
+
+        run(ClientIdSource.BEARER_JWT, request, "client-pa");
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("client-pa");
+    }
+
+    @Test
+    void unknownClientIdIsNotReplacedByDefault() throws Exception {
+        given(cacheService.find("unknown")).willReturn(Optional.empty());
+
+        run(ClientIdSource.HEADER, requestWithHeader("unknown"), "client-pa");
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(cacheService, never()).find("client-pa");
+    }
+
+    @Test
+    void sentClientIdWinsOverDefault() throws Exception {
+        given(cacheService.find("client-pb")).willReturn(Optional.of(partner("client-pb", "PB", true)));
+
+        run(ClientIdSource.HEADER, requestWithHeader("client-pb"), "client-pa");
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("client-pb");
+    }
+
+    @Test
+    void inactiveDefaultPartnerGets401() throws Exception {
+        given(cacheService.find("client-pa")).willReturn(Optional.of(partner("client-pa", "PA", false)));
+
+        run(ClientIdSource.HEADER, new MockHttpServletRequest(), "client-pa");
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
     void leavesUnauthenticatedForUnknownClient() throws Exception {
         given(cacheService.find("unknown")).willReturn(Optional.empty());
 
@@ -124,11 +176,15 @@ class PartnerAuthFilterTest {
     }
 
     private void run(ClientIdSource source, MockHttpServletRequest request) throws Exception {
+        run(source, request, null);
+    }
+
+    private void run(ClientIdSource source, MockHttpServletRequest request, String defaultClientId) throws Exception {
         MockFilterChain chain = new MockFilterChain();
         PartnerProperties.Client clientPa = new PartnerProperties.Client();
         clientPa.setPermissions(Set.of("claim:create", "policy:read"));
         clientPa.setRules(Map.of("CLAIM", "WITH_DOCUMENT"));
-        new PartnerAuthFilter(cacheService, source, Map.of("client-pa", clientPa))
+        new PartnerAuthFilter(cacheService, source, Map.of("client-pa", clientPa), defaultClientId)
                 .doFilter(request, new MockHttpServletResponse(), chain);
         assertThat(chain.getRequest()).as("the filter always continues the chain").isNotNull();
     }

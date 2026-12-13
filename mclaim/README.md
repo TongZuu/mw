@@ -46,7 +46,7 @@ mclaim/
     │   │   │   │       └── CallbackReqBO.java       NEW       callback payload (example fields)
     │   │   │   ├── properties/
     │   │   │   │   ├── PartnerConfigValidator.java  NEW       stops startup on unknown permission, API or rule
-    │   │   │   │   └── PartnerProperties.java       NEW       client-id source, permission switch, clients, api key secret, cache
+    │   │   │   │   └── PartnerProperties.java       NEW       client-id source, default client, permission switch, clients, ...
     │   │   │   ├── security/                        NEW package
     │   │   │   │   ├── PartnerAuthFilter.java       NEW       reads client_id, sets the authentication
     │   │   │   │   ├── PartnerAuthenticationToken.java NEW
@@ -75,6 +75,7 @@ mclaim/
     └── test/java/com/example/mclaim/
         ├── controller/ClaimControllerSecurityTest.java      401 / 403 / 200 with the permission check on
         ├── controller/ClaimControllerPermissionOffTest.java  check off: any known, active partner passes
+        ├── controller/ClaimControllerDefaultPartnerTest.java  no client_id → partner.default-client-id
         ├── security/PartnerAuthFilterTest.java              header mode, JWT mode, unknown, inactive
         ├── security/PartnerContextHolderTest.java
         ├── service/PartnerClientCacheServiceTest.java       cache, evict, 404 from mdb
@@ -119,6 +120,30 @@ is in mdb but not here gets no permissions and `STANDARD` rules, so compare clie
 
 Permission decides **whether** a partner may call an API (403 otherwise); a rule decides **how** that API works for
 it. Never pick logic by permission.
+
+## A partner without a client_id (PA for now)
+
+PA called mclaim before client_ids existed and sends none until its side is built. `partner.default-client-id`
+makes every request **with no client_id** that partner, so PA keeps working with no code that names it:
+
+1. Create PA in mdb with a placeholder client_id, e.g. `pa-legacy` (`POST /api/v1/partner-clients`).
+2. Set `partner.default-client-id: pa-legacy` and list `"[pa-legacy]"` under `partner.clients` with PA's
+   permissions and rules. Startup fails if the default is not listed there.
+
+| Request | Result |
+|---|---|
+| No client_id | PA (`pa-legacy`), with its permissions and rules |
+| A client_id mdb knows, e.g. PB's | That partner; the default is not used |
+| A client_id mdb does not know | 401; never falls back to PA |
+| No client_id, but `pa-legacy` is inactive in mdb | 401 |
+
+**Risk while it is on:** any request that reaches mclaim without a client_id is treated as PA, for example a
+new partner whose client_id is missing by mistake. The sidecar must still reject calls without a valid token.
+mclaim logs a warning at startup while the default is set.
+
+**When PA sends its real client_id:** create PA in mdb under the real id (a client_id cannot be renamed),
+rename `"[pa-legacy]"` in `partner.clients`, remove `partner.default-client-id`, roll out, then delete
+`pa-legacy` from mdb. From then on, a request without a client_id gets 401.
 
 ## Adding a partner
 

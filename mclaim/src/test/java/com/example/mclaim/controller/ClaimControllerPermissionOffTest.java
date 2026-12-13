@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** partner.permission-check-enabled=false: no permission needed, but the partner must still be known and active. */
-@WebMvcTest(controllers = ClaimController.class, properties = "partner.permission-check-enabled=false")
+@WebMvcTest(controllers = ClaimController.class,
+        properties = {"partner.permission-check-enabled=false", "partner.default-client-id="})
 @Import({SecurityConfig.class, PartnerProperties.class, PartnerAuthEntryPoint.class, PartnerPermissionChecker.class})
 class ClaimControllerPermissionOffTest {
 
