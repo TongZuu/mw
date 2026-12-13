@@ -18,7 +18,6 @@ import java.net.URI;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -36,17 +35,12 @@ public class PartnerClientService {
     private final PermissionRepository permissionRepository;
     private final ApiKeyCipher apiKeyCipher;
 
-    /** Used by mclaim on every partner request (through its cache). */
-    @Transactional(readOnly = true)
-    public Optional<PartnerClientBO> findByClientId(String clientId) {
-        return partnerClientRepository.findWithDetailsByClientId(clientId).map(PartnerClientService::toBO);
-    }
-
     @Transactional(readOnly = true)
     public List<PartnerClientBO> listPartnerClients() {
         return partnerClientRepository.findAllWithDetails().stream().map(PartnerClientService::toBO).toList();
     }
 
+    /** Also mclaim's lookup, on every partner request (through mclaim's cache). */
     @Transactional(readOnly = true)
     public PartnerClientBO getPartnerClient(PartnerClientBO input) throws ResultException, ErrorNotFoundException {
         requireClientId(input);

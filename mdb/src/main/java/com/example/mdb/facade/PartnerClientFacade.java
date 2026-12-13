@@ -8,17 +8,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
-import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
 public class PartnerClientFacade {
 
     private final PartnerClientService partnerClientService;
-
-    public Optional<PartnerClientBO> getPartnerClient(String clientId) {
-        return partnerClientService.findByClientId(clientId);
-    }
 
     public List<PartnerClientBO> listPartnerClients() {
         return partnerClientService.listPartnerClients();

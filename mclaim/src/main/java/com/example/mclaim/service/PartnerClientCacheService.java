@@ -1,5 +1,6 @@
 package com.example.mclaim.service;
 
+import com.example.base.domain.ResponseSuccessBO;
 import com.example.mclaim.intf.MdbPartnerClient;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
 import com.example.mclaim.properties.PartnerProperties;
@@ -46,7 +47,8 @@ public class PartnerClientCacheService {
 
     private PartnerClientResBO loadFromMdb(String clientId) {
         try {
-            return mdbPartnerClient.getPartnerClient(clientId);
+            ResponseSuccessBO<PartnerClientResBO> response = mdbPartnerClient.getPartnerClient(clientId);
+            return response == null ? null : response.getResult();
         } catch (FeignException.NotFound e) {
             log.warn("No partner in mdb for client_id {}", clientId);
             return null;

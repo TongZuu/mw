@@ -6,8 +6,9 @@ import com.example.mdb.error.ErrorNotFoundException;
 import com.example.mdb.error.ResultException;
 import com.example.mdb.facade.PartnerClientFacade;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,8 +18,16 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * Internal API: the lookup mclaim uses, and CRUD for admins. Not for partners.
- * Responses carry the encrypted api_key, so keep these endpoints reachable inside the cluster only.
+ * Partner clients. Internal API: mclaim uses GET /{clientId}; admins use the rest. Not for partners.
+ * Responses carry the encrypted api_key, so keep it reachable inside the cluster only.
+ *
+ * <pre>
+ * GET    /api/v1/partner-clients              list
+ * GET    /api/v1/partner-clients/{clientId}   get one (mclaim's lookup)
+ * POST   /api/v1/partner-clients              create
+ * PATCH  /api/v1/partner-clients/{clientId}   update the fields that are sent
+ * DELETE /api/v1/partner-clients/{clientId}   delete
+ * </pre>
  */
 @RestController
 @RequestMapping("/api/v1/partner-clients")
@@ -27,42 +36,40 @@ public class PartnerClientController {
 
     private final PartnerClientFacade partnerClientFacade;
 
-    /**
-     * Lookup for mclaim: 200 with the partner, or 404 when the client_id is unknown. Inactive partners are
-     * returned too. This one moves to the POST + ResponseSuccessBO style when mclaim's Feign client is rewritten.
-     */
-    @GetMapping("/{clientId}")
-    public ResponseEntity<PartnerClientBO> getPartnerClient(@PathVariable("clientId") String clientId) {
-        return ResponseEntity.of(partnerClientFacade.getPartnerClient(clientId));
-    }
-
-    @PostMapping("/list")
+    @GetMapping
     public ResponseSuccessBO<List<PartnerClientBO>> listPartnerClients() {
         return ResponseSuccessBO.success(partnerClientFacade.listPartnerClients());
     }
 
-    @PostMapping("/get")
-    public ResponseSuccessBO<PartnerClientBO> getPartnerClient(@RequestBody PartnerClientBO input)
+    @GetMapping("/{clientId}")
+    public ResponseSuccessBO<PartnerClientBO> getPartnerClient(@PathVariable("clientId") String clientId)
             throws ResultException, ErrorNotFoundException {
-        return ResponseSuccessBO.success(partnerClientFacade.getPartnerClient(input));
+        return ResponseSuccessBO.success(partnerClientFacade.getPartnerClient(withClientId(new PartnerClientBO(), clientId)));
     }
 
-    @PostMapping("/create")
+    @PostMapping
     public ResponseSuccessBO<PartnerClientBO> createPartnerClient(@RequestBody PartnerClientBO input)
             throws ResultException {
         return ResponseSuccessBO.success(partnerClientFacade.createPartnerClient(input));
     }
 
-    @PostMapping("/update")
-    public ResponseSuccessBO<PartnerClientBO> updatePartnerClient(@RequestBody PartnerClientBO input)
+    /** The client_id in the URL wins over any clientId in the body. */
+    @PatchMapping("/{clientId}")
+    public ResponseSuccessBO<PartnerClientBO> updatePartnerClient(@PathVariable("clientId") String clientId,
+                                                                  @RequestBody PartnerClientBO input)
             throws ResultException, ErrorNotFoundException {
-        return ResponseSuccessBO.success(partnerClientFacade.updatePartnerClient(input));
+        return ResponseSuccessBO.success(partnerClientFacade.updatePartnerClient(withClientId(input, clientId)));
     }
 
-    @PostMapping("/delete")
-    public ResponseSuccessBO<Void> deletePartnerClient(@RequestBody PartnerClientBO input)
+    @DeleteMapping("/{clientId}")
+    public ResponseSuccessBO<Void> deletePartnerClient(@PathVariable("clientId") String clientId)
             throws ResultException, ErrorNotFoundException {
-        partnerClientFacade.deletePartnerClient(input);
+        partnerClientFacade.deletePartnerClient(withClientId(new PartnerClientBO(), clientId));
         return ResponseSuccessBO.success(null);
+    }
+
+    private static PartnerClientBO withClientId(PartnerClientBO input, String clientId) {
+        input.setClientId(clientId);
+        return input;
     }
 }

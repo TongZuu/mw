@@ -19,6 +19,10 @@ public class PermissionFacade {
         return permissionService.listPermissions();
     }
 
+    public PermissionBO getPermission(PermissionBO input) throws ResultException, ErrorNotFoundException {
+        return permissionService.getPermission(input);
+    }
+
     public PermissionBO createPermission(PermissionBO input) throws ResultException {
         return permissionService.createPermission(input);
     }

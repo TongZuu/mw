@@ -1,5 +1,6 @@
 package com.example.mclaim.service;
 
+import com.example.base.domain.ResponseSuccessBO;
 import com.example.mclaim.intf.MdbPartnerClient;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
 import com.example.mclaim.properties.PartnerProperties;
@@ -24,7 +25,7 @@ class PartnerClientCacheServiceTest {
 
     @Test
     void callsMdbOnceThenUsesCache() {
-        given(mdbPartnerClient.getPartnerClient("client-pa")).willReturn(partner("client-pa"));
+        given(mdbPartnerClient.getPartnerClient("client-pa")).willReturn(ResponseSuccessBO.success(partner("client-pa")));
 
         assertThat(cacheService.find("client-pa")).isPresent();
         assertThat(cacheService.find("client-pa")).isPresent();
@@ -34,7 +35,7 @@ class PartnerClientCacheServiceTest {
 
     @Test
     void evictMakesNextFindCallMdbAgain() {
-        given(mdbPartnerClient.getPartnerClient("client-pa")).willReturn(partner("client-pa"));
+        given(mdbPartnerClient.getPartnerClient("client-pa")).willReturn(ResponseSuccessBO.success(partner("client-pa")));
 
         cacheService.find("client-pa");
         cacheService.evict("client-pa");

@@ -29,6 +29,12 @@ public class PermissionService {
         return permissionRepository.findAll().stream().map(PermissionService::toBO).toList();
     }
 
+    @Transactional(readOnly = true)
+    public PermissionBO getPermission(PermissionBO input) throws ResultException, ErrorNotFoundException {
+        requireCode(input);
+        return toBO(findPermission(input.getCode()));
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public PermissionBO createPermission(PermissionBO input) throws ResultException {
         requireCode(input);

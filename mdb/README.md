@@ -47,6 +47,7 @@ mdb/
     │   └── Microservice.java                      STAND-IN
     └── test/java/com/example/mdb/
         ├── controller/PartnerClientControllerTest.java
+        ├── controller/PermissionControllerTest.java
         ├── repositories/PartnerClientRepositoryTest.java   entities match the DDL
         ├── service/PartnerClientServiceTest.java
         └── service/PermissionServiceTest.java
@@ -54,21 +55,23 @@ mdb/
 
 ## API
 
-All internal (inside the cluster), not for partners. Every endpoint except the lookup is `POST` with a JSON body
-and answers `ResponseSuccessBO`.
+All internal (inside the cluster), not for partners. REST paths and methods; every response is a
+`ResponseSuccessBO` and errors follow the project's handler (`ErrorNotFoundException`, `ResultException`).
 
-| Endpoint | Body | Does |
+| Method and path | Body | Does |
 |---|---|---|
-| `GET /api/v1/partner-clients/{clientId}` | | Lookup for mclaim. Plain BO, 404 if unknown |
-| `POST /api/v1/partner-clients/list` | | All partners |
-| `POST /api/v1/partner-clients/get` | `{clientId}` | One partner |
-| `POST /api/v1/partner-clients/create` | `{clientId, partnerCode, apiKey, active, permissions, callbackUrls}` | `active` defaults to true |
-| `POST /api/v1/partner-clients/update` | `{clientId, ...}` | Only fields sent change. `permissions` and `callbackUrls` replace the whole set |
-| `POST /api/v1/partner-clients/delete` | `{clientId}` | Deletes the partner and its rows. To stop a partner, prefer update with `active: false` |
-| `POST /api/v1/permissions/list` | | All permission codes |
-| `POST /api/v1/permissions/create` | `{code, description}` | |
-| `POST /api/v1/permissions/update` | `{code, description}` | Only the description changes |
-| `POST /api/v1/permissions/delete` | `{code}` | Refused while a partner still has it |
+| `GET /api/v1/partner-clients` | | All partners |
+| `GET /api/v1/partner-clients/{clientId}` | | One partner. Also mclaim's lookup |
+| `POST /api/v1/partner-clients` | `{clientId, partnerCode, apiKey, active, permissions, callbackUrls}` | Create. `active` defaults to true |
+| `PATCH /api/v1/partner-clients/{clientId}` | any of `{partnerCode, apiKey, active, permissions, callbackUrls}` | Only fields sent change. `permissions` and `callbackUrls` replace the whole set |
+| `DELETE /api/v1/partner-clients/{clientId}` | | Deletes the partner and its rows. To stop a partner, prefer PATCH with `active: false` |
+| `GET /api/v1/permissions` | | All permission codes |
+| `GET /api/v1/permissions/{code}` | | One code, e.g. `/api/v1/permissions/claim:create` |
+| `POST /api/v1/permissions` | `{code, description}` | Create |
+| `PATCH /api/v1/permissions/{code}` | `{description}` | Only the description changes |
+| `DELETE /api/v1/permissions/{code}` | | Refused while a partner still has it |
+
+The id in the URL wins over any id in the body.
 
 `apiKey` is input only: mdb encrypts it with `partner.api-key-secret` (the **same value as mclaim**) and stores
 `api_key_enc`. Responses carry only `apiKeyEnc`.

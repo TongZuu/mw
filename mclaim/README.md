@@ -20,6 +20,7 @@ mclaim/
 └── src/
     ├── main/
     │   ├── java/com/example/
+    │   │   ├── base/domain/ResponseSuccessBO.java       STAND-IN  mdb's responses are wrapped in it
     │   │   ├── configuration/
     │   │   │   ├── SecurityConfig.java              NEW       filter chain, @EnableMethodSecurity
     │   │   │   └── FeignConfig.java                 STAND-IN  @EnableFeignClients
