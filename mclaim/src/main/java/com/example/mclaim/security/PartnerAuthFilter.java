@@ -1,7 +1,6 @@
 package com.example.mclaim.security;
 
 import com.example.mclaim.constant.ClientIdSource;
-import com.example.mclaim.constant.PartnerCode;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
 import com.example.mclaim.service.PartnerClientCacheService;
 import com.nimbusds.jwt.JWTParser;
@@ -21,8 +20,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.text.ParseException;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Identifies the partner from the request the sidecar forwards and sets a PartnerAuthenticationToken.
@@ -51,7 +50,7 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
             resolveClientId(request)
                     .flatMap(partnerClientCacheService::find)
                     .filter(PartnerClientResBO::isActive)
-                    .flatMap(PartnerAuthFilter::toPartnerContext)
+                    .map(PartnerAuthFilter::toPartnerContext)
                     .ifPresent(PartnerAuthFilter::authenticate);
             filterChain.doFilter(request, response);
         } finally {
@@ -83,14 +82,9 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
         }
     }
 
-    private static Optional<PartnerContext> toPartnerContext(PartnerClientResBO partner) {
-        Optional<PartnerCode> partnerCode = PartnerCode.from(partner.getPartnerCode());
-        if (partnerCode.isEmpty()) {
-            log.warn("client_id {} has partner_code {}, which PartnerCode does not list",
-                    partner.getClientId(), partner.getPartnerCode());
-        }
-        Set<String> permissions = partner.getPermissions() == null ? Set.of() : Set.copyOf(partner.getPermissions());
-        return partnerCode.map(code -> new PartnerContext(partner.getClientId(), code, permissions));
+    private static PartnerContext toPartnerContext(PartnerClientResBO partner) {
+        return new PartnerContext(partner.getClientId(), partner.getPartnerCode(),
+                partner.getPermissions(), partner.getFlows());
     }
 
     private static void authenticate(PartnerContext partner) {
@@ -101,6 +95,6 @@ public class PartnerAuthFilter extends OncePerRequestFilter {
         context.setAuthentication(new PartnerAuthenticationToken(partner, authorities));
         SecurityContextHolder.setContext(context);
         MDC.put(MDC_CLIENT_ID, partner.clientId());
-        MDC.put(MDC_PARTNER, partner.partnerCode().name());
+        MDC.put(MDC_PARTNER, Objects.toString(partner.partnerCode(), ""));
     }
 }

@@ -52,8 +52,11 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 
    There is no fallback from one to the other. With a fallback, if the sidecar forwards the JWT but does not
    strip `X-Client-Id`, a caller could set that header and pass as another partner.
-5. **One shared controller per API, separate service classes per partner** using the Strategy pattern
-   (`PartnerClaimService` with `PaClaimService` / `PbClaimService`, chosen by `partnerCode` through a registry).
+5. **One shared controller per API; logic chosen by flow, not by partner name.** Flow classes are named after
+   what they do (`StandardClaimFlow`, `WithDocumentClaimFlow`). mdb's `partner_flow` (client_id, api, flow) says
+   which flow each partner uses per API; with no row, the partner uses `STANDARD`. No code names a partner, so a
+   partner that fits an existing flow is added through mdb's CRUD only. Code changes only for a new behaviour.
+   An unknown flow name fails the request (`FlowNotFoundException`) instead of falling back to STANDARD.
 6. **Callbacks** use a Feign client with a dynamic base URL (`URI` as the first method parameter).
    The URL and api_key come from mdb. If PA and PB payloads differ a lot, the callback call moves into each partner's service.
 
@@ -65,11 +68,12 @@ Where each new class goes: `mclaim/README.md` and `mdb/README.md`.
 
 ## Schema
 
-Full DDL: `mdb/.database/partner_client.sql`. Four tables:
+Full DDL: `mdb/.database/partner_client.sql`. Five tables:
 
 - `permission` (code, description): master list of permission codes.
-- `partner_client` (client_id, partner_code, api_key_enc, active).
+- `partner_client` (client_id, partner_code, api_key_enc, active). partner_code is a label for logs only.
 - `partner_callback` (client_id, business_type, callback_url).
+- `partner_flow` (client_id, api, flow): which flow a partner uses for an API; none = STANDARD.
 - `partner_permission` (client_id, permission → `permission.code`).
 
 All of them are managed through mdb's CRUD API (see `mdb/README.md`). mdb encrypts the api_key on save;
@@ -78,6 +82,9 @@ mclaim decrypts it for callbacks. Both use the same `partner.api-key-secret`.
 Add `role` / `role_permission` later only if the number of partners makes per-client permissions hard to manage.
 
 ## Code skeleton
+
+An early sketch. The current code is in `mclaim/` and differs: no PartnerCode enum, flows instead of
+per-partner services, PartnerContextHolder instead of a partner parameter, and @partnerPermission.has(...).
 
 ```java
 public record PartnerContext(String clientId, PartnerCode partnerCode,
@@ -218,4 +225,4 @@ public interface PartnerCallbackClient {
 - [x] api_key is decrypted in mclaim (`ApiKeyCipher`, AES-256-GCM, key from `partner.api-key-secret`).
       mdb only stores and returns the encrypted value. Swap the class if Jasypt or Vault is chosen instead.
 - [ ] Check that nothing calls mclaim directly (not through the sidecar) before setting `server.address: 127.0.0.1`.
-- [x] Tests: filter sets the right authorities, 401 for unknown/inactive, 403 for a missing permission, registry routes PA/PB correctly.
+- [x] Tests: filter sets the right authorities, 401 for unknown/inactive, 403 for a missing permission, each partner gets the flow set in partner_flow (STANDARD when none).

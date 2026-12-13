@@ -1,7 +1,6 @@
 package com.example.mclaim.service;
 
 import com.example.mclaim.constant.BusinessType;
-import com.example.mclaim.constant.PartnerCode;
 import com.example.mclaim.security.PartnerAuthenticationToken;
 import com.example.mclaim.security.PartnerContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -48,7 +47,7 @@ class PartnerCallbackServiceTest {
     @Test
     void sendsToPartnerOfCurrentRequest() {
         SecurityContextHolder.getContext().setAuthentication(new PartnerAuthenticationToken(
-                new PartnerContext("client-pa", PartnerCode.PA, Set.of()), List.of()));
+                new PartnerContext("client-pa", "PA", Set.of(), null), List.of()));
         given(cacheService.find("client-pa")).willReturn(Optional.of(partner(
                 Map.of("CLAIM_STATUS", "https://pa.example.com/claim-status"))));
         given(apiKeyCipher.decrypt("encrypted")).willReturn("plain-key");

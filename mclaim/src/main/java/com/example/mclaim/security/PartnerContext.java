@@ -1,9 +1,25 @@
 package com.example.mclaim.security;
 
-import com.example.mclaim.constant.PartnerCode;
+import com.example.mclaim.flow.Flow;
 
+import java.util.Map;
 import java.util.Set;
 
-/** The partner making the current request. Only active partners with a known partner code get one. */
-public record PartnerContext(String clientId, PartnerCode partnerCode, Set<String> permissions) {
+/**
+ * The partner making the current request. Only active partners get one.
+ *
+ * @param partnerCode a label from mdb, for logs only: no code decides anything by it
+ * @param flows       api → flow name, from mdb's partner_flow
+ */
+public record PartnerContext(String clientId, String partnerCode, Set<String> permissions, Map<String, String> flows) {
+
+    public PartnerContext {
+        permissions = permissions == null ? Set.of() : Set.copyOf(permissions);
+        flows = flows == null ? Map.of() : Map.copyOf(flows);
+    }
+
+    /** The flow this partner uses for an API: the one set in mdb, or STANDARD when none is set. */
+    public String flowFor(String api) {
+        return flows.getOrDefault(api, Flow.STANDARD);
+    }
 }

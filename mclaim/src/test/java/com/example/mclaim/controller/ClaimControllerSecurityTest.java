@@ -1,7 +1,6 @@
 package com.example.mclaim.controller;
 
 import com.example.configuration.SecurityConfig;
-import com.example.mclaim.constant.PartnerCode;
 import com.example.mclaim.domain.ClaimResBO;
 import com.example.mclaim.facade.ClaimFacade;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
@@ -96,7 +95,7 @@ class ClaimControllerSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("RECEIVED"));
         assertThat(partnerSeenByFacade.get().clientId()).isEqualTo("client-pb");
-        assertThat(partnerSeenByFacade.get().partnerCode()).isEqualTo(PartnerCode.PB);
+        assertThat(partnerSeenByFacade.get().partnerCode()).isEqualTo("PB");
     }
 
     private static MockHttpServletRequestBuilder createClaim() {

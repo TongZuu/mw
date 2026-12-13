@@ -1,7 +1,6 @@
 package com.example.mclaim.security;
 
 import com.example.mclaim.constant.ClientIdSource;
-import com.example.mclaim.constant.PartnerCode;
 import com.example.mclaim.intf.domain.PartnerClientResBO;
 import com.example.mclaim.service.PartnerClientCacheService;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -15,6 +14,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -45,7 +45,9 @@ class PartnerAuthFilterTest {
         assertThat(auth.getName()).isEqualTo("client-pa");
         assertThat(auth.getAuthorities()).extracting(GrantedAuthority::getAuthority)
                 .containsExactlyInAnyOrder("claim:create", "policy:read");
-        assertThat(((PartnerAuthenticationToken) auth).getPartner().partnerCode()).isEqualTo(PartnerCode.PA);
+        PartnerContext partner = ((PartnerAuthenticationToken) auth).getPartner();
+        assertThat(partner.partnerCode()).isEqualTo("PA");
+        assertThat(partner.flowFor("CLAIM")).isEqualTo("WITH_DOCUMENT");
     }
 
     @Test
@@ -75,12 +77,12 @@ class PartnerAuthFilterTest {
     }
 
     @Test
-    void leavesUnauthenticatedForPartnerCodeNotInEnum() throws Exception {
+    void acceptsNewPartnerCodeWithoutCodeChange() throws Exception {
         given(cacheService.find("client-pz")).willReturn(Optional.of(partner("client-pz", "PZ", true)));
 
         run(ClientIdSource.HEADER, requestWithHeader("client-pz"));
 
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("client-pz");
     }
 
     @Test
@@ -134,6 +136,7 @@ class PartnerAuthFilterTest {
                 .partnerCode(partnerCode)
                 .active(active)
                 .permissions(Set.of("claim:create", "policy:read"))
+                .flows(Map.of("CLAIM", "WITH_DOCUMENT"))
                 .build();
     }
 

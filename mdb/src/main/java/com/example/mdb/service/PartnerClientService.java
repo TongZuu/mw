@@ -58,8 +58,10 @@ public class PartnerClientService {
         }
         Set<String> permissions = input.getPermissions() == null ? Set.of() : input.getPermissions();
         Map<String, String> callbackUrls = input.getCallbackUrls() == null ? Map.of() : input.getCallbackUrls();
+        Map<String, String> flows = input.getFlows() == null ? Map.of() : input.getFlows();
         requireKnownPermissions(permissions);
         requireValidCallbackUrls(callbackUrls);
+        requireValidFlows(flows);
 
         PartnerClientDO partnerClient = PartnerClientDO.builder()
                 .clientId(input.getClientId())
@@ -69,6 +71,7 @@ public class PartnerClientService {
                 .build();
         partnerClient.getPermissions().addAll(permissions);
         partnerClient.getCallbackUrls().putAll(callbackUrls);
+        partnerClient.getFlows().putAll(flows);
 
         PartnerClientDO saved = partnerClientRepository.save(partnerClient);
         log.info("PartnerClientService :: created partner client {} ({})", saved.getClientId(), saved.getPartnerCode());
@@ -76,7 +79,7 @@ public class PartnerClientService {
     }
 
     /**
-     * Changes only the fields that are not null. permissions and callbackUrls, when sent,
+     * Changes only the fields that are not null. permissions, callbackUrls and flows, when sent,
      * replace the whole current set. apiKey, when sent, replaces the stored key.
      */
     @Transactional(rollbackFor = Exception.class)
@@ -102,6 +105,11 @@ public class PartnerClientService {
             requireValidCallbackUrls(input.getCallbackUrls());
             partnerClient.getCallbackUrls().clear();
             partnerClient.getCallbackUrls().putAll(input.getCallbackUrls());
+        }
+        if (input.getFlows() != null) {
+            requireValidFlows(input.getFlows());
+            partnerClient.getFlows().clear();
+            partnerClient.getFlows().putAll(input.getFlows());
         }
         log.info("PartnerClientService :: updated partner client {}", partnerClient.getClientId());
         return toBO(partnerClient);
@@ -135,6 +143,18 @@ public class PartnerClientService {
         unknown.removeAll(known);
         if (!unknown.isEmpty()) {
             throw new ResultException("1", "Unknown permission(s): " + unknown.stream().sorted().toList());
+        }
+    }
+
+    /**
+     * api and flow must not be blank. Whether the flow name exists is checked by mclaim, which holds the flow
+     * classes: mdb does not know them.
+     */
+    private static void requireValidFlows(Map<String, String> flows) throws ResultException {
+        for (Map.Entry<String, String> entry : flows.entrySet()) {
+            if (!StringUtils.hasText(entry.getKey()) || !StringUtils.hasText(entry.getValue())) {
+                throw new ResultException("1", "Invalid flow for api " + entry.getKey() + ": api and flow are required");
+            }
         }
     }
 

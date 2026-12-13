@@ -26,7 +26,6 @@ mclaim/
     │   │   │   └── FeignConfig.java                 STAND-IN  @EnableFeignClients
     │   │   ├── mclaim/
     │   │   │   ├── constant/
-    │   │   │   │   ├── PartnerCode.java             NEW       enum PA, PB
     │   │   │   │   ├── Permission.java              NEW       permission codes, e.g. "claim:create"
     │   │   │   │   ├── BusinessType.java            NEW       callback flows, e.g. CLAIM_STATUS
     │   │   │   │   └── ClientIdSource.java          NEW       HEADER or BEARER_JWT
@@ -36,9 +35,13 @@ mclaim/
     │   │   │   │   ├── ClaimReqBO.java              STAND-IN  existing API models
     │   │   │   │   └── ClaimResBO.java              STAND-IN
     │   │   │   ├── error/
-    │   │   │   │   └── PartnerNotSupportedException.java NEW
+    │   │   │   │   └── FlowNotFoundException.java   NEW       partner_flow names a flow with no class
     │   │   │   ├── facade/
-    │   │   │   │   └── ClaimFacade.java             NEW       picks the partner's service
+    │   │   │   │   └── ClaimFacade.java             NEW       picks the partner's CLAIM flow
+    │   │   │   ├── flow/                            NEW package
+    │   │   │   │   ├── Flow.java                    NEW       flowName(); STANDARD
+    │   │   │   │   ├── FlowApi.java                 NEW       API names in partner_flow, e.g. CLAIM
+    │   │   │   │   └── FlowRegistry.java            NEW       base: flow by name, checked at startup
     │   │   │   ├── intf/
     │   │   │   │   ├── MdbPartnerClient.java        NEW       Feign: get a partner from mdb
     │   │   │   │   ├── PartnerCallbackClient.java   NEW       Feign: callback with a dynamic URL
@@ -51,17 +54,17 @@ mclaim/
     │   │   │   │   ├── PartnerAuthFilter.java       NEW       reads client_id, sets the authentication
     │   │   │   │   ├── PartnerAuthenticationToken.java NEW
     │   │   │   │   ├── PartnerAuthEntryPoint.java   NEW       401 body
-    │   │   │   │   └── PartnerContext.java          NEW       record: clientId, partnerCode, permissions
+    │   │   │   │   ├── PartnerContext.java          NEW       record: clientId, partnerCode, permissions, flows
     │   │   │   │   ├── PartnerContextHolder.java    NEW       current partner of the request
-    │   │   │   │   ├── PartnerPermissionChecker.java NEW      @partnerPermission.has(...), can be switched off
+    │   │   │   │   └── PartnerPermissionChecker.java NEW      @partnerPermission.has(...), can be switched off
     │   │   │   ├── service/
     │   │   │   │   ├── PartnerClientCacheService.java NEW     calls mdb, caches with Caffeine
     │   │   │   │   ├── PartnerCallbackService.java  NEW       sends callbacks
     │   │   │   │   └── claim/
-    │   │   │   │       ├── PartnerClaimService.java NEW       interface (strategy)
-    │   │   │   │       ├── PartnerClaimServiceRegistry.java NEW
-    │   │   │   │       ├── PaClaimService.java      NEW
-    │   │   │   │       └── PbClaimService.java      NEW
+    │   │   │   │       ├── ClaimFlow.java           NEW       interface: one way to create a claim
+    │   │   │   │       ├── ClaimFlowRegistry.java   NEW       the claim flows by name
+    │   │   │   │       ├── StandardClaimFlow.java   NEW       flow of partners with no setting
+    │   │   │   │       └── WithDocumentClaimFlow.java NEW    EXAMPLE second flow
     │   │   │   └── utilities/
     │   │   │       └── ApiKeyCipher.java            NEW       AES-GCM for api_key_enc
     │   │   ├── GlobalControllerExceptionHandler.java CHANGE   add the AccessDeniedException → 403 method
@@ -75,17 +78,40 @@ mclaim/
         ├── security/PartnerContextHolderTest.java
         ├── service/PartnerClientCacheServiceTest.java       cache, evict, 404 from mdb
         ├── service/PartnerCallbackServiceTest.java
-        ├── service/claim/PartnerClaimServiceRegistryTest.java  PA/PB routing
+        ├── facade/ClaimFacadeTest.java                      flow from partner_flow, STANDARD by default
+        ├── service/claim/ClaimFlowRegistryTest.java         unknown flow fails; startup checks
         └── utilities/ApiKeyCipherTest.java
 ```
 
-The strategy interface `PartnerClaimService` sits in `service`, not `intf`, because `intf` is for Feign clients.
+Flow interfaces such as `ClaimFlow` sit in `service`, not `intf`, because `intf` is for Feign clients.
 
 ## Adding a partner
 
-1. Add its code to `PartnerCode`.
-2. Add a service class per API, e.g. `PcClaimService implements PartnerClaimService`.
-3. Insert its rows in mdb (`partner_client`, `partner_permission`, `partner_callback`).
+No code names a partner. Logic is picked by **flow**, set per partner and API in mdb's `partner_flow`.
+
+**The partner fits flows that exist (no code change):** create it through mdb's CRUD.
+
+```
+POST /api/v1/partner-clients
+{"clientId": "client-pc", "partnerCode": "PC", "apiKey": "...",
+ "permissions": ["claim:create"],
+ "callbackUrls": {"CLAIM_STATUS": "https://pc.example.com/claim-status"},
+ "flows": {"CLAIM": "WITH_DOCUMENT"}}
+```
+
+Leave an API out of `flows` and the partner uses `STANDARD` for it. mclaim sees the new partner within
+`partner.cache.ttl`.
+
+**The partner needs behaviour no flow has yet:**
+
+1. Add a flow named after the behaviour, not the partner, e.g. `WithDocumentClaimFlow implements ClaimFlow`,
+   `flowName()` = `"WITH_DOCUMENT"`. Other partners can use it later too.
+2. Deploy mclaim, then set the partner's `flows` to that name. In that order: a name with no class fails the
+   partner's requests with `FlowNotFoundException`.
+
+**A new API whose logic differs between partners:** add its name to `FlowApi`, an interface `XxxFlow extends Flow`,
+`XxxFlowRegistry extends FlowRegistry<XxxFlow>` (three lines, like `ClaimFlowRegistry`), and a `STANDARD` flow;
+mclaim refuses to start without it.
 
 ## Getting the current partner
 

@@ -1,6 +1,5 @@
 package com.example.mclaim.security;
 
-import com.example.mclaim.constant.PartnerCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.TestingAuthenticationToken;
@@ -15,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PartnerContextHolderTest {
 
-    private final PartnerContext partner = new PartnerContext("client-pa", PartnerCode.PA, Set.of("claim:create"));
+    private final PartnerContext partner = new PartnerContext("client-pa", "PA", Set.of("claim:create"), null);
 
     @AfterEach
     void clearContext() {

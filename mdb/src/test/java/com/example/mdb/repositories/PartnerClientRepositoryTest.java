@@ -40,6 +40,7 @@ class PartnerClientRepositoryTest {
         assertThat(found.isActive()).isTrue();
         assertThat(found.getPermissions()).containsExactlyInAnyOrder("claim:create", "policy:read");
         assertThat(found.getCallbackUrls()).containsEntry("CLAIM_STATUS", "https://pa.example.com/claim-status");
+        assertThat(found.getFlows()).containsEntry("CLAIM", "WITH_DOCUMENT");
     }
 
     @Test
@@ -67,7 +68,7 @@ class PartnerClientRepositoryTest {
     }
 
     @Test
-    void deletingPartnerAlsoDeletesItsPermissionsAndCallbacks() {
+    void deletingPartnerAlsoDeletesItsPermissionsCallbacksAndFlows() {
         savePartner("client-pa", Set.of("claim:create"));
 
         partnerClientRepository.delete(partnerClientRepository.findWithDetailsByClientId("client-pa").orElseThrow());
@@ -75,6 +76,8 @@ class PartnerClientRepositoryTest {
 
         assertThat(permissionRepository.countPartnersWithPermission("claim:create")).isZero();
         assertThat(entityManager.createNativeQuery("SELECT COUNT(*) FROM partner_callback").getSingleResult())
+                .isEqualTo(0L);
+        assertThat(entityManager.createNativeQuery("SELECT COUNT(*) FROM partner_flow").getSingleResult())
                 .isEqualTo(0L);
     }
 
@@ -86,6 +89,7 @@ class PartnerClientRepositoryTest {
                 .active(true)
                 .permissions(permissions)
                 .callbackUrls(Map.of("CLAIM_STATUS", "https://pa.example.com/claim-status"))
+                .flows(Map.of("CLAIM", "WITH_DOCUMENT"))
                 .build());
         entityManager.flush();
         entityManager.clear();
